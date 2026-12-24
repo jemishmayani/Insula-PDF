@@ -160,7 +160,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: got }
       - run: |
-          V=v$(node -p "require('./package.json').version"); if gh release view "$V" > /dev/null 2>&1; then echo "$V is already out"; exit 0; fi
+          V=v$(node -p "require('./package.json').version"); if gh release view "$V" > /dev/null 2>&1; then
+            # Already out. Add the Android app if it was missing because the signing key had not been set up yet.
+            A=got/android/Insula-PDF-Android.apk; if [ -f "$A" ] && ! gh release view "$V" --json assets -q '.assets[].name' | grep -qx Insula-PDF-Android.apk; then gh release upload "$V" "$A"; fi; exit 0
+          fi
           rm -f got/android/*TEST-KEY*; F=$(find got/linux got/windows got/mac got/android -type f 2>/dev/null | tr '\n' ' ')
           (cat docs/RELEASE_NOTES.md; echo; echo '### SHA-256'; echo '```'; (sha256sum $F | sed 's#got/[a-z]*/##'); echo '```') > notes.md
           gh release create "$V" $F --target "$GITHUB_SHA" --title "Insula PDF ${V#v}" --notes-file notes.md
