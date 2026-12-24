@@ -4,7 +4,8 @@ set -e; cd "$(dirname "$0")"; SDK=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/
 cp -r ../src build/assets/www
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -I "$SDK"
 javac -nowarn -source 8 -target 8 -encoding utf-8 -bootclasspath "$SDK" -d build/cls $(find java build/gen -name '*.java')
-if command -v d8 >/dev/null; then d8 --min-api 26 --lib "$SDK" --output build/dex $(find build/cls -name '*.class'); else dalvik-exchange --dex --min-sdk-version=26 --output=build/dex/classes.dex build/cls; fi
+(cd build/cls && jar cf ../cls.jar .)
+if command -v d8 >/dev/null; then d8 --min-api 26 --lib "$SDK" --output build/dex build/cls.jar; else dalvik-exchange --dex --min-sdk-version=26 --output=build/dex/classes.dex build/cls; fi
 aapt package -f -0 arsc -M AndroidManifest.xml -S res -A build/assets -I "$SDK" -F build/raw.apk
 (cd build/dex && aapt add ../raw.apk classes.dex >/dev/null)
 zipalign -f -p 4 build/raw.apk build/aligned.apk

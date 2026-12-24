@@ -120,8 +120,8 @@ jobs:
       - name: Build
         env: { KEY_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}", ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
-          export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH" ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;36.0.0" > /dev/null
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
           if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/k"; export ANDROID_KEYSTORE="$RUNNER_TEMP/k"; else unset ANDROID_KEYSTORE_PASSWORD; fi
           bash android/build.sh
           mkdir apk; if [ -n "$KEY_B64" ]; then cp dist/Insula-PDF-Android.apk apk/; else cp dist/Insula-PDF-Android.apk apk/Insula-PDF-Android-TEST-KEY.apk; fi
