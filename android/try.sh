@@ -11,7 +11,7 @@ adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez selftes
 adb logcat -d > /tmp/log.txt; grep -E "chromium|AndroidRuntime|insula" /tmp/log.txt | tail -60 > tests/out/android.txt
 R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || ! adb shell pidof com.insula.pdf > /dev/null; then echo "::error::android: the app crashed: $(grep -A4 'FATAL EXCEPTION' /tmp/log.txt | tr '\n' ' ' | cut -c1-600)"; exit 1; fi
-case "$R" in *"pages=3"*"Test page 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
+case "$R" in *"pages=3"*"Test page 2 Foot 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
 python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
 import subprocess,sys
 try: from PIL import Image

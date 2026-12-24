@@ -330,6 +330,8 @@ export async function blankPdf(w = 595, h = 842, n = 1) { const p = await PDFDoc
 export async function imagesPdf(list) { // [{url,w,h}]
   const p = await PDFDocument.create(), env = new Env(p, {}); for (const [i, im] of list.entries()) { const e = await env.image('i' + i, im.url), k = Math.min(1, 842 / Math.max(im.w, im.h) * 1.2), W = im.w * k, H = im.h * k; p.addPage([W, H]).drawImage(e, { x: 0, y: 0, width: W, height: H }); } return p.save();
 }
+// Some web engines add an empty sheet after every page. Keeps the first of each group, so there are exactly n pages.
+export async function firstSheets(b, n) { const s = await loadLib(b), t = s.getPageCount(), k = t / n; if (t <= n || k % 1) return b; const p = await PDFDocument.create(); for (const c of await p.copyPages(s, [...Array(n).keys()].map(i => i * k))) p.addPage(c); return saveLib(p); }
 export async function mergeBytes(list) { const p = await PDFDocument.create(); for (const b of list) { const s = await loadLib(b); for (const c of await p.copyPages(s, s.getPageIndices())) p.addPage(c); } return saveLib(p); }
 // Re-encodes photos inside the file at a lower size; text stays as text.
 export async function compress(bytes, { max = 1400, q = .6 } = {}, tick) {

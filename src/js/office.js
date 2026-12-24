@@ -1,7 +1,7 @@
 // Word, Excel and PowerPoint to PDF, on this device. Uses Microsoft Office or LibreOffice when installed;
 // otherwise draws the file itself: file -> laid-out pages (HTML) -> PDF made by the device's own web engine.
 import { cfg } from './state.js';
-import { mergeBytes, blankPdf } from './pdfio.js';
+import { mergeBytes, firstSheets } from './pdfio.js';
 import { esc } from './core.js';
 import * as host from './host.js';
 const lib = async (f, g) => { if (!window[g]) await new Promise((r, j) => { const s = document.createElement('script'); s.src = new URL('../lib/' + f, import.meta.url).href; s.onload = r; s.onerror = () => j(new Error('a part of the app is missing')); document.head.append(s); }); return window[g]; };
@@ -26,7 +26,7 @@ export async function toPdf(name, bytes, tick) {
   try {
     const r = await kind(root, bytes, ext, miss, tick); if (!r.pages.length) throw new Error('there is nothing to print in this file'); const runs = []; for (const p of r.pages) { const l = runs.at(-1); if (l && l.w === p.w && l.h === p.h) l.el.push(p.el); else runs.push({ w: p.w, h: p.h, el: [p.el] }); }
     const body = runs.map(x => x.el.map(e => e.outerHTML).join('')), css = r.css + '*{-webkit-print-color-adjust:exact;print-color-adjust:exact;text-rendering:geometricPrecision}html,body{margin:0;padding:0;background:#fff}', out = [];
-    for (const [i, x] of runs.entries()) { tick?.(i + 1, runs.length, 'Writing the PDF'); const w = x.w * .75, h = x.h * .75; let b = await host.htmlPdf(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${await faces(css + body[i])}@page{size:${w}pt ${h}pt;margin:0}body{font:16px Calibri,Carlito,sans-serif}${css}.pp{width:${x.w}px;height:${x.h - 1}px!important;overflow:hidden;position:relative;break-after:page;break-inside:avoid;box-sizing:border-box}.pp:last-child{break-after:auto}</style></head><body>${r.wrap?.[0] || ''}${body[i]}${r.wrap?.[1] || ''}</body></html>`, w, h); out.push(b); }
+    for (const [i, x] of runs.entries()) { tick?.(i + 1, runs.length, 'Writing the PDF'); const w = x.w * .75, h = x.h * .75; let b = await host.htmlPdf(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${await faces(css + body[i])}@page{size:${w}pt ${h}pt;margin:0}body{font:16px Calibri,Carlito,sans-serif}${css}.pp{width:${x.w}px;height:${x.h - 1}px!important;overflow:hidden;position:relative;break-after:page;break-inside:avoid;box-sizing:border-box}.pp:last-child{break-after:auto}</style></head><body>${r.wrap?.[0] || ''}${body[i]}${r.wrap?.[1] || ''}</body></html>`, w, h); b = await firstSheets(b, x.el.length); out.push(b); }
     return { bytes: out.length > 1 ? await mergeBytes(out) : out[0], missed: Object.entries(miss).filter(x => x[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(' and ') };
   } finally { room.remove(); ff.remove(); }
 }
