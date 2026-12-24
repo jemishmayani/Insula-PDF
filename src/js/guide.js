@@ -7,19 +7,19 @@ This guide is an ordinary PDF. Try every tool on it: nothing you do here matters
 Drag over any text to copy, highlight or listen to it. Press Ctrl+F to search. Page tint makes pages dark or warm for night reading.
 
 ## Annotate
-Pick Highlight, then drag across words. Pick Pen and draw. Tick "Tidy my shapes" and a rough circle becomes a clean one.
-Click anything you added to move it, recolour it or write a comment. Highlights made in Acrobat and most other apps can be changed here too.
+Press Edit to bring in the tools, and Done to go back to reading. Pick Highlight, then drag across words. Pick Pen and draw. Tick "Tidy my shapes" and a rough circle becomes a clean one.
+Click anything you added to change it, move it, comment on it or delete it. Highlights made in Acrobat and most other apps can be changed here too.
 
 ## Edit
-Every tool is listed under All tools, at the top right.
-Choose Edit text in the toolbar and click a line to retype it. The old words are really removed from the file.
+Every tool is listed under All tools.
+Choose Edit text in the PDF and click a line to retype it. The old words are really removed from the file.
 Choose Edit picture and click a photo to move, resize or delete it.
 
 ## Pages
-Drag pages into a new order. Rotate, delete, split, or insert pages from another file.
+Drag pages into a new order. Rotate, delete, split, or insert pages from another file. The Contents tab makes or changes the table of contents.
 `, TWO = `## Fill and sign
 Forms can be filled in straight away. Draw your signature once and place it anywhere.
-A drawn signature is a picture. It is not a certificate-based digital signature.
+A drawn signature is a picture. Sign with a certificate also shows whether anyone changed the file later.
 
 ## Protect
 Redact deletes what is underneath, not just covers it. Smart redact finds phone numbers, emails, PAN and Aadhaar numbers for you to check.
@@ -31,7 +31,7 @@ Phone: 98765 43210
 PAN: ABCDE1234F
 
 ## Convert
-Turn a PDF into Word, pictures, text or a table file. Recognise text makes scans searchable in English, Hindi and Gujarati.
+Turn Word, Excel and PowerPoint files into PDFs. Turn a PDF into Word, pictures, text or a table file. Recognise text makes scans searchable in English, Hindi and Gujarati. Many files at once does one job for a whole pile of files.
 
 ## Shortcuts
 Press Ctrl+K and type what you want to do.`;

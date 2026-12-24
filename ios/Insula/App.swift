@@ -31,7 +31,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         return w
     }()
     private let www = Bundle.main.resourceURL!.appendingPathComponent("src").standardizedFileURL
-    private var ready = false, waiting: [URL] = [], opened: [String: Data] = [:], saving: (id: String, name: String)?
+    private var ready = false, waiting: [URL] = [], opened: [String: Data] = [:], saving: (id: String, name: String)?, sheet: WKWebView?, sheetDone: (() -> Void)?
 
     // Everything is served from the app bundle; nothing goes online.
     func webView(_ v: WKWebView, start t: WKURLSchemeTask) {
@@ -71,6 +71,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         case "ready":
             ready = true; flush(); reply(id, true)
             if ProcessInfo.processInfo.environment["INSULA_GUIDE"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.web.evaluateJavaScript("insulaMenu('guide')") } }
+            if ProcessInfo.processInfo.environment["INSULA_SELFTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.web.callAsyncJavaScript("return await insulaSelfTest()", arguments: [:], in: nil, in: .page) { r in if case .success(let v) = r { print("SELFTEST \(v)"); fflush(stdout) } } } }
         case "save":
             guard let u = temp(b) else { reply(id, false); return }
             saving = (id, u.lastPathComponent)
@@ -80,10 +81,33 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
             let s = UIActivityViewController(activityItems: [u], applicationActivities: nil); s.popoverPresentationController?.sourceView = web; s.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.midX, y: 60, width: 1, height: 1); top?.present(s, animated: true); reply(id, true)
         case "print":
             if let s = b["data"] as? String, let d = Data(base64Encoded: s) { let p = UIPrintInteractionController.shared; p.printingItem = d; p.present(animated: true) }; reply(id, true)
+        case "latest": // the only time this app goes online: the version check, when the person asked for it
+            var q = URLRequest(url: URL(string: "https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest")!, timeoutInterval: 15); q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            URLSession(configuration: .ephemeral).dataTask(with: q) { d, r, _ in DispatchQueue.main.async { if (r as? HTTPURLResponse)?.statusCode == 200, let d = d, let s = String(data: d, encoding: .utf8) { self.reply(id, s) } else { self.reply(id, nil) } } }.resume()
+        case "pdf": makePdf(id, b)
         case "link": if let s = b["url"] as? String, let u = URL(string: s), ["http", "https", "mailto", "tel"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }; reply(id, true)
         default: reply(id, false)
         }
     }
+    private func reply(_ id: String, _ v: String?) { web.evaluateJavaScript("insulaReply(\(quote(id)),\(v.map(quote) ?? "null"))") }
+    /// Draws finished pages in a hidden view without scripts and saves them as a PDF.
+    private func makePdf(_ id: String, _ m: [String: Any]) {
+        guard let s = m["data"] as? String, let d = Data(base64Encoded: s), let html = String(data: d, encoding: .utf8), let w = m["w"] as? Double, let h = m["h"] as? Double else { reply(id, nil as String?); return }
+        let c = WKWebViewConfiguration(); c.defaultWebpagePreferences.allowsContentJavaScript = false
+        let v = WKWebView(frame: CGRect(x: -20000, y: 0, width: w * 4 / 3, height: h * 4 / 3), configuration: c); v.navigationDelegate = self; sheet = v; web.addSubview(v)
+        sheetDone = { [weak self] in
+            guard let self = self else { return }
+            let r = UIPrintPageRenderer(); r.addPrintFormatter(v.viewPrintFormatter(), startingAtPageAt: 0)
+            let page = CGRect(x: 0, y: 0, width: w, height: h); r.setValue(page, forKey: "paperRect"); r.setValue(page, forKey: "printableRect")
+            let out = NSMutableData(); UIGraphicsBeginPDFContextToData(out, page, nil); r.prepare(forDrawingPages: NSRange(location: 0, length: r.numberOfPages))
+            for i in 0..<r.numberOfPages { UIGraphicsBeginPDFPage(); r.drawPage(at: i, in: page) }
+            UIGraphicsEndPDFContext(); v.removeFromSuperview(); self.sheet = nil
+            if r.numberOfPages == 0 { self.reply(id, nil as String?); return }
+            let k = UUID().uuidString; self.opened[k] = out as Data; self.reply(id, "insula://app/__open/" + k)
+        }
+        v.loadHTMLString(html, baseURL: nil)
+    }
+    func webView(_ v: WKWebView, didFinish n: WKNavigation!) { if v === sheet, let f = sheetDone { sheetDone = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { f() } } }
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { if let s = saving { saving = nil; reply(s.id, true) } }
     func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { if let s = saving { saving = nil; reply(s.id, false) } }
 }

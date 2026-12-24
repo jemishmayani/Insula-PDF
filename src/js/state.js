@@ -23,10 +23,12 @@ export async function addSource(doc, bytes, sid = uid()) {
   const pdf = await pdfOpen(bytes), pages = []; for (let i = 1; i <= pdf.numPages; i += 32) pages.push(...await Promise.all(Array.from({ length: Math.min(32, pdf.numPages - i + 1) }, (_, k) => pdf.getPage(i + k))));
   doc.src[sid] = { bytes, pdf, pages }; return sid;
 }
+// Keeps the exact bytes of a signed file, because rewriting them would break the signature.
+function hasSig(b) { const w = [...'/ByteRange'].map(c => c.charCodeAt(0)); for (let i = b.indexOf(47); i >= 0; i = b.indexOf(47, i + 1)) if (b[i + 1] === 66 && w.every((c, k) => b[i + k] === c)) return true; return false; }
 export async function makeDoc(name, bytes, path, askPw) {
   let password; for (;;) { try { const t = await pdfOpen(bytes, password); await t.destroy(); break; } catch (e) { if (e.name !== 'PasswordException') throw new Error('this file is damaged or is not a PDF'); password = await askPw(e.code === 2); if (password == null) return null; } }
   let enc = false; if (password !== undefined || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes.subarray(-4096)))) { try { const l = await loadLib(bytes, { password: password || '' }); enc = true; bytes = await l.save({ updateFieldAppearances: false }); } catch (e) { console.warn(e); throw new Error('this file uses a protection type that cannot be unlocked here'); } }
-  const doc = { id: uid(), name, path, src: {}, imgs: {}, undo: [], redo: [], dirty: false, pw: password || '', page: 0 }; void enc; await fill(doc, bytes); return doc;
+  const signed = password === undefined && !enc && hasSig(bytes) ? bytes : null, doc = { id: uid(), name, path, signed, src: {}, imgs: {}, undo: [], redo: [], dirty: false, pw: password || '', page: 0 }; void enc; await fill(doc, bytes); return doc;
 }
 export async function fill(doc, bytes) {
   const r = await importAnnots(bytes); if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
@@ -58,9 +60,10 @@ export async function linesOf(p, d = S.cur) {
 export const Z = () => S.zoom * 96 / 72;
 
 /* pages on screen */
-const io = new IntersectionObserver(es => es.forEach(e => { e.target._near = e.isIntersecting; if (e.isIntersecting) queue(e.target); else drop(e.target); }), { root: $('#view'), rootMargin: '700px 200px' });
+const small = matchMedia('(pointer:coarse)').matches;
+const io = new IntersectionObserver(es => es.forEach(e => { e.target._near = e.isIntersecting; if (e.isIntersecting) queue(e.target); else drop(e.target); }), { root: $('#view'), rootMargin: '1100px 200px' });
 let q = [], working = 0; const queue = el => { if (!q.includes(el)) q.push(el); pump(); };
-async function pump() { while (working < 2 && q.length) { const mid = $('#view').scrollTop + innerHeight / 3; q.sort((a, b) => Math.abs(a.offsetTop - mid) - Math.abs(b.offsetTop - mid)); const el = q.shift(); if (!el.isConnected || !el._near) continue; working++; render(el).catch(e => { if (e?.name !== 'RenderingCancelledException') console.error(e); }).finally(() => { working--; pump(); }); } }
+async function pump() { while (working < (small ? 1 : 2) && q.length) { const mid = $('#view').scrollTop + innerHeight / 3; q.sort((a, b) => Math.abs(a.offsetTop - mid) - Math.abs(b.offsetTop - mid)); const el = q.shift(); if (!el.isConnected || !el._near) continue; if (Date.now() - moved < 110 && (el.offsetTop > $('#view').scrollTop + innerHeight || el.offsetTop + el.offsetHeight < $('#view').scrollTop)) { q.unshift(el); clearTimeout(pump.t); pump.t = setTimeout(pump, 120); return; } working++; render(el).catch(e => { if (e?.name !== 'RenderingCancelledException') console.error(e); }).finally(() => { working--; pump(); }); } }
 function drop(el) { el._task?.cancel(); el._key = null; el.querySelectorAll('canvas,.tlw,.flds').forEach(n => { if (n.tagName === 'CANVAS') n.width = n.height = 0; n.remove(); }); }
 export function layout() {
   const box = $('#pages'), d = S.cur; if (!d) { box.replaceChildren(); return; } const z = Z(), have = new Map([...box.children].map(e => [e.dataset.p, e])); box.className = (S.two && !S.single ? 'two' : '') + (S.two === 2 ? ' cover' : '');
@@ -68,13 +71,13 @@ export function layout() {
   const els = list.map(p => { let e = have.get(p.id); if (!e) { e = document.createElement('div'); e.className = 'pg'; e.dataset.p = p.id; e.innerHTML = '<svg class="mu"></svg><svg class="an"></svg>'; } const g = geo(p); e._p = p; e.style.width = g.w * z + 'px'; e.style.height = g.h * z + 'px'; return e; });
   for (const e of box.children) if (!els.includes(e)) { io.unobserve(e); drop(e); } const same = box.children.length === els.length && els.every((e, i) => box.children[i] === e); if (!same) box.replaceChildren(...els); for (const e of els) { io.observe(e); if (e._near) queue(e); } drawAll(); bus.chrome?.();
 }
-const small = matchMedia('(pointer:coarse)').matches;
+
 async function render(el) {
   const p = el._p, d = S.cur, g = geo(p), z = Z(), key = [p.sid, p.idx, g.R, p.crop, z.toFixed(4), devicePixelRatio].join(); if (el._key === key) return; const base = [p.sid, p.idx, g.R, p.crop].join(), swap = el._base !== base; el._key = key; el._base = base;
   let r = Math.max(1, devicePixelRatio || 1); const cap = small ? 9e6 : 24e6; if (g.w * g.h * z * z * r * r > cap) r = Math.sqrt(cap / (g.w * g.h * z * z));
   el._task?.cancel(); const c = document.createElement('canvas'); c.width = Math.ceil(g.w * z * r); c.height = Math.ceil(g.h * z * r); const task = el._task = g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(z * r), annotationMode: 2 });
   try { await task.promise; } catch (e) { if (el._key === key) el._key = null; throw e; } if (el._key !== key || d !== S.cur) return;
-  el.querySelector('canvas')?.remove(); el.prepend(c); if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
+  el.querySelector('canvas')?.remove(); el.prepend(c); await calm(); if (el._key !== key) return; if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
 }
 function sizeText(el, z) { const w = el.querySelector('.tlw'); if (!w) return; const g = geo(el._p); w.style.cssText = `left:${-g.x * z}px;top:${-g.y * z}px;width:${g.fw * z}px;height:${g.fh * z}px;--scale-factor:${z}`; }
 async function texts(el, g, z) { el.querySelector('.tlw')?.remove(); const w = document.createElement('div'), t = document.createElement('div'); w.className = 'tlw'; t.className = 'textLayer'; w.append(t); el.append(w); sizeText(el, z); const v = g.pg.getViewport({ scale: z, rotation: g.R }); await new pdfjs.TextLayer({ textContentSource: g.pg.streamTextContent(), container: t, viewport: v }).render(); if (g.R % 180) { t.style.width = g.fh * z + 'px'; t.style.height = g.fw * z + 'px'; t.style.inset = '0 auto auto 0'; } else { t.style.width = t.style.height = ''; } }
@@ -93,6 +96,7 @@ export async function fields(el) {
       else continue; e.title = a.alternativeText || n || ''; e.dataset.n = n; e.disabled = a.readOnly || ro; put(e);
     }
   }
+  for (const a of an) if (['Stamp', 'FreeText', 'Caret', 'FileAttachment', 'Polygon', 'PolyLine', 'Line', 'Square', 'Circle', 'Text', 'Ink'].includes(a.subtype) && !a.hidden && /^\d+R\d*$/.test(a.id)) { const [x0, y0] = ap(g.M, a.rect[0], a.rect[1]), [x1, y1] = ap(g.M, a.rect[2], a.rect[3]), e = document.createElement('button'); e.className = 'alien'; e._r = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)]; e.setAttribute('aria-label', 'Item from another app'); e.onclick = () => bus.alien(p, a); box.append(e); }
   el.append(box); scaleFields(el);
 }
 const sync = (n, v, me) => $$('.flds [data-n]').forEach(e => { if (e !== me && e.dataset.n === n) e.value = v; });
@@ -118,7 +122,7 @@ export function drawPage(el) {
     if (f) { o += `<path class="sbox" d="M${corners(f).map(c => c.join(' ')).join('L')}Z"/>`; if (S.sel.length === 1 && a.type !== 'note') { for (const [k, u, v] of HS) if (a.type !== 'mark' || k.length === 2) o += H(k, ...boxPt(f, u * f.w, v * f.h), 'nwse-resize'); if (isBox(a)) o += H('rot', ...boxPt(f, f.w / 2, -22 / z), 'grab'); if (a.tip) o += H('tip', a.tip[0], a.tip[1], 'move'); } }
     else if (a.pts && S.sel.length === 1) a.pts.forEach((c, i) => o += H('p' + i, c[0], c[1], 'move')); else if (a.quads) o += a.quads.map(q => `<path class="sbox" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (a.pts) { const b = boundsOf(a.pts); o += `<path class="sbox" d="M${b[0]} ${b[1]}H${b[2]}V${b[3]}H${b[0]}Z"/>`; } }
   if (S.etext?.[p.id] && S.tool === 'etext') o += S.etext[p.id].map((q, i) => `<path class="lbox" data-l="${i}" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('');
-  const mu = el.querySelector('svg.mu'); mu.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`); mu.innerHTML = `<g transform="matrix(${g.M.join(' ')})">${annSvg(p, S.cur, false, true)}</g>`;
+  const mu = el.querySelector('svg.mu'); mu.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`); const ink = annSvg(p, S.cur, false, true); mu.style.display = ink ? '' : 'none'; mu.innerHTML = ink && `<g transform="matrix(${g.M.join(' ')})">${ink}</g>`;
   svg.innerHTML = `<g transform="matrix(${g.M.join(' ')})">${o}</g>`;
 }
 
@@ -131,15 +135,18 @@ export function setZoom(z, at, fit = '') {
 export function fit(k = S.fit || 'w') { const d = S.cur; if (!d) return; const v = $('#view'), g = geo(d.st.pages[clamp(d.page, 0, d.st.pages.length - 1)]), n = S.two && !S.single ? 2 : 1, W = v.clientWidth - (innerWidth < 760 ? 14 : 64), H = v.clientHeight - (innerWidth < 760 ? 150 : 110); const w = W / (g.w * n * 96 / 72); setZoom(k === 'p' ? Math.min(w, H / (g.h * 96 / 72)) : Math.min(w, innerWidth < 760 ? 9 : 1.6), null, k); }
 export function go(i, y) { const d = S.cur; if (!d) return; i = clamp(i, 0, d.st.pages.length - 1); d.page = i; if (S.single) { layout(); $('#view').scrollTop = 0; } const el = $(`#pages .pg[data-p="${d.st.pages[i].id}"]`); if (el) $('#view').scrollTop = el.offsetTop - 14 + (y || 0); bus.chrome(); }
 export function reveal(page, pt) { const i = S.cur.st.pages.findIndex(p => p.id === page); if (i < 0) return; const g = geo(S.cur.st.pages[i]), [, y] = ap(g.M, ...pt), v = $('#view'), el = $(`#pages .pg[data-p="${page}"]`); if (el) { const t = el.offsetTop + y * Z(); if (t > v.scrollTop + 40 && t < v.scrollTop + v.clientHeight - 60) return; } go(i, y * Z() - v.clientHeight / 3); }
-$('#view').addEventListener('scroll', () => { const d = S.cur; if (!d || S.single) return; const v = $('#view'), m = v.scrollTop + v.clientHeight * .4, l = $('#pages').children; let k = 0; for (let i = 0; i < l.length; i++) if (l[i].offsetTop <= m) k = i; if (k !== d.page) { d.page = k; bus.chrome(); bus.thumbMark?.(); } d.scroll = v.scrollTop; bus.scrolled?.(); bus.placeProps?.(); }, { passive: true });
+// Scrolling only does light work, at most once per frame. Heavy work waits until the page is still.
+let moved = 0, sf = 0; const calm = async () => { while (Date.now() - moved < 110) await new Promise(r => setTimeout(r, 60)); };
+$('#view').addEventListener('scroll', () => { moved = Date.now(); if (!sf) sf = requestAnimationFrame(() => { sf = 0; scrolled(); }); }, { passive: true });
+function scrolled() { const d = S.cur; if (!d || S.single) return; const v = $('#view'), m = v.scrollTop + v.clientHeight * .4, l = $('#pages').children; let a = 0, z = l.length - 1; while (a < z) { const h = (a + z + 1) >> 1; l[h].offsetTop <= m ? a = h : z = h - 1; } const k = a; if (k !== d.page) { d.page = k; bus.pageNo(); bus.thumbMark?.(); } d.scroll = v.scrollTop; bus.scrolled?.(); if (!$('#props').hidden) bus.placeProps?.(); }
 
 /* crash recovery and recents (kept on this device only) */
 const db = new Promise((r, j) => { const o = indexedDB.open('insula', 1); o.onupgradeneeded = () => { o.result.createObjectStore('docs', { keyPath: 'id' }); o.result.createObjectStore('src'); }; o.onsuccess = () => r(o.result); o.onerror = () => j(o.error); }); db.catch(() => { });
 const tx = async (m, f) => { const t = (await db).transaction(['docs', 'src'], m), v = f(t.objectStore('docs'), t.objectStore('src')); return new Promise((r, j) => { t.oncomplete = () => r(v?.result); t.onerror = t.onabort = () => j(t.error); }); };
-export function stash(d, now) { if (d.pw) return; // never keep an unlocked copy of a protected file
-  clearTimeout(d.t); d.t = setTimeout(async () => { try { await shot(d); const sids = [...new Set([d.st.primary, ...d.st.pages.map(p => p.sid)])]; await tx('readwrite', (a, b) => { for (const s of sids) b.put(d.src[s].bytes, s); a.put({ id: d.id, thumb: d.thumb, name: d.name, path: d.path, st: d.st, imgs: d.imgs, sids, dirty: d.dirty, at: Date.now() }); }); await tidy(); } catch (e) { console.warn('recovery copy not stored', e); } }, now ? 0 : 1500); }
+export function stash(d, now) { if (d.pw || cfg.recent === false) return; // never keep an unlocked copy of a protected file
+  clearTimeout(d.t); d.t = setTimeout(async () => { try { await shot(d); const sids = [...new Set([d.st.primary, ...d.st.pages.map(p => p.sid)])]; await tx('readwrite', (a, b) => { for (const s of sids) b.put(d.src[s].bytes, s); a.put({ id: d.id, thumb: d.thumb, name: d.name, path: d.path, st: d.st, imgs: d.imgs, sids, dirty: d.dirty, signed: d.signed || null, at: Date.now() }); }); await tidy(); } catch (e) { console.warn('recovery copy not stored', e); } }, now ? 0 : 1500); }
 async function shot(d) { const p = d.st.pages[0], k = [p.sid, p.idx, p.rot, p.crop].join(); if (d.thumbKey === k) return; const g = geo(p, d), c = document.createElement('canvas'), w = 260; c.width = w; c.height = Math.min(520, w * g.h / g.w); await g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(w / g.w), annotationMode: 1 }).promise; d.thumb = c.toDataURL('image/jpeg', .82); d.thumbKey = k; } // small picture for the home screen
 async function tidy() { const all = (await tx('readonly', a => a.getAll())).sort((a, b) => b.at - a.at), drop = all.slice(12).filter(d => !S.docs.some(x => x.id === d.id)), keep = new Set(all.filter(d => !drop.includes(d)).flatMap(d => d.sids)), keys = await tx('readonly', (a, b) => b.getAllKeys()); await tx('readwrite', (a, b) => { drop.forEach(d => a.delete(d.id)); keys.forEach(k => { if (!keep.has(k)) b.delete(k); }); }); }
 export const recents = async () => { try { return (await tx('readonly', a => a.getAll())).sort((a, b) => b.at - a.at); } catch { return []; } };
 export const forget = async id => { try { await tx('readwrite', a => a.delete(id)); await tidy(); } catch { } };
-export async function restore(id) { const r = await tx('readonly', a => a.get(id)), d = { id: r.id, name: r.name, path: r.path, thumb: r.thumb, pw: r.pw || '', src: {}, imgs: r.imgs, undo: [], redo: [], st: r.st, dirty: r.dirty, page: 0 }; for (const s of r.sids) await addSource(d, await tx('readonly', (a, b) => b.get(s)), s); return d; }
+export async function restore(id) { const r = await tx('readonly', a => a.get(id)), d = { id: r.id, name: r.name, path: r.path, thumb: r.thumb, pw: r.pw || '', src: {}, imgs: r.imgs, undo: [], redo: [], st: r.st, dirty: r.dirty, signed: r.signed || null, page: 0 }; for (const s of r.sids) await addSource(d, await tx('readonly', (a, b) => b.get(s)), s); return d; }

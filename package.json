@@ -1,7 +1,7 @@
 {
   "name": "insula-pdf",
   "productName": "Insula PDF",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Read, annotate, edit, sign, protect and convert PDFs",
   "author": {
     "name": "Dr Jemish Mayani",
@@ -26,6 +26,8 @@
     "@electron/packager": "^19.0.0",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/arimo": "^5.0.0",
+    "@fontsource/caladea": "^5.3.1",
+    "@fontsource/carlito": "^5.3.1",
     "@fontsource/caveat": "^5.0.0",
     "@fontsource/cousine": "^5.0.0",
     "@fontsource/dancing-script": "^5.0.0",
@@ -34,11 +36,15 @@
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/guj": "^1.0.0",
     "@tesseract.js-data/hin": "^1.0.0",
+    "docx-preview": "^0.4.1",
     "electron": "45.8.2",
     "electron-builder": "^26.0.0",
+    "jszip": "^3.10.2",
     "lucide-static": "^1.96.0",
+    "node-forge": "^1.4.5",
     "pdfjs-dist": "^4.10.38",
     "playwright-core": "^1.66.1",
+    "ssf": "^0.11.2",
     "tesseract.js": "^7.0.0"
   },
   "build": {

@@ -15,7 +15,7 @@ Get the latest version from the [Releases page](https://github.com/jemishmayani/
 | Mac with Apple silicon (M1 or later) | `Insula-PDF-Mac-arm64.dmg` | macOS will block it once. Open **System Settings > Privacy & Security** and choose **Open Anyway** |
 | Mac with an Intel processor | `Insula-PDF-Mac-x64.dmg` | Same as above |
 | Linux | `.AppImage`, or `.deb` for Ubuntu and Debian | Make the AppImage executable first |
-| Android 8 or later | `Insula-PDF-Android.apk`, when listed | Allow installs from your browser or file manager |
+| Android 8 or later | `Insula-PDF-Android.apk` | Allow installs from your browser or file manager |
 
 The warnings appear because the app is not signed with a paid certificate. iPhone and iPad need to be built with Xcode, see [below](#build-it-yourself).
 
@@ -24,10 +24,12 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - **Read:** tabs, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
 - **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, clouds, arrows, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too
 - **Edit:** change existing text and pictures, find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
+- **Contents:** make or change the table of contents by hand, or let Insula find the headings
 - **Pages:** reorder, rotate, delete, duplicate, extract, split, merge, insert, and remove blank pages
-- **Fill and sign:** fill in forms, make form fields, and draw, type or photograph a signature
+- **Fill and sign:** fill in forms, make form fields, and draw, type or photograph a signature. Sign with a certificate file, or on Windows with a certificate or USB token, and check the signatures in a file
 - **Protect:** AES-256 passwords, redaction that deletes what is underneath, and Smart redact, which finds emails, phone numbers, Aadhaar, PAN and card numbers for you to check
-- **Convert:** PDF to Word, pictures, text and CSV; pictures and text to PDF; compress; and make scans searchable in English, Hindi and Gujarati
+- **Convert:** Word, Excel and PowerPoint to PDF; pictures and text to PDF; PDF to Word, pictures, text and CSV; compress; and make scans searchable in English, Hindi and Gujarati
+- **Many files at once:** convert, compress, watermark, number, protect, clean or read scans in one go
 
 | Home | Dark mode |
 |---|---|
@@ -37,16 +39,18 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 
 ## Good to know
 
-- A drawn signature is a picture. It is not a certificate-based digital signature.
-- Editing a digitally signed PDF breaks its signature, as in any editor.
+- A drawn signature is a picture. For one that shows whether the file was changed, use Sign with a certificate.
+- Editing a digitally signed PDF breaks its signature, as in any editor. Insula warns you first.
+- Signature checks do not look online for cancelled certificates, and the signing time comes from the signer's own clock.
+- USB signing tokens work on Windows only.
 - Changed text is set in the closest standard font, not always the original one.
 - Redacted pages become pictures with searchable text for the words that remain.
 - Word export keeps the text and headings, not the full layout.
-- Word, Excel and PowerPoint files cannot be turned into PDFs yet.
+- If Microsoft Office (on Windows) or LibreOffice is installed, Insula uses it to turn Office files into PDFs, with the exact layout. Otherwise it draws them itself: text, tables, pictures and most shapes come out well, but charts are left out and complex layouts can shift. Old .doc, .xls and .ppt files need one of those programs.
 
 ## Privacy
 
-Everything happens on your device. There are no accounts, no ads and no analytics, and the app makes no internet connections. See the [privacy notes](docs/PRIVACY.md).
+Everything happens on your device. There are no accounts, no ads and no analytics. The app goes online for one thing only: to look up the newest version number, when you press Check for updates or switch on the daily check. See the [privacy notes](docs/PRIVACY.md).
 
 ## Build it yourself
 

@@ -114,6 +114,7 @@ function pageBytes(page) {
   const c = page.node.Contents(); if (!c) return new Uint8Array(); const list = c instanceof PDFArray ? c.asArray().map((_, i) => c.lookup(i)) : [c];
   const parts = list.filter(s => s instanceof PDFStream).flatMap(s => [streamBytes(s), new Uint8Array([10])]), out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let k = 0; for (const p of parts) { out.set(p, k); k += p.length; } return out;
 }
+export async function dropAnnot(bytes, idx, num) { const pdf = await loadLib(bytes), A = pdf.getPage(idx).node.lookupMaybe(N('Annots'), PDFArray); let n = 0; if (A) for (let i = A.size() - 1; i >= 0; i--) { const r = A.get(i), d = A.lookup(i), up = d instanceof PDFDict && (d.get(N('Parent')) || d.get(N('IRT'))); if ((r instanceof PDFRef && r.objectNumber === num) || (up instanceof PDFRef && up.objectNumber === num)) { A.remove(i); n++; } } if (!n) throw new Error('that item is locked inside the page'); gc(pdf); return saveLib(pdf); }
 export async function listImages(bytes, idx) { const pdf = await loadLib(bytes), p = pdf.getPage(idx), job = { images: [], count: 0, removed: 0, fonts: new Map() }; walk(pdf.context, pageBytes(p), p.node.Resources(), [1, 0, 0, 1, 0, 0], job); return job.images; }
 // jobs: [{idx, polys?, img?}] -> {bytes, removed}
 export async function cut(bytes, jobs) {
@@ -161,6 +162,8 @@ async function paint(env, list) {
   for (const kk of Object.keys(res)) if (!Object.keys(res[kk]).length) delete res[kk];
   return { ops: o, res };
 }
+// A small self-contained drawing, used for what a certificate signature looks like on the page.
+export async function paintForm(pdf, list, imgs, box, matrix) { const env = new Env(pdf, imgs), r = await paint(env, list), c = pdf.context; return c.register(c.flateStream(enc(r.ops), { Type: 'XObject', Subtype: 'Form', BBox: box, Matrix: matrix, Resources: r.res })); }
 function hiddenFont(pdf) {
   const c = pdf.context, ff = c.register(c.flateStream(b64(GLYPHLESS))), map = c.register(c.flateStream(new Uint8Array(131072)));
   const fd = c.register(c.obj({ Type: 'FontDescriptor', FontName: 'GlyphLess', Flags: 5, FontBBox: [0, 0, 500, 1000], Ascent: 800, Descent: -200, CapHeight: 800, StemV: 80, ItalicAngle: 0, FontFile2: ff }));
@@ -272,7 +275,7 @@ export async function build(st, sources, imgs, o = {}) {
     for (const a of top) { if (a.type === 'field') addField(pdf, pg, a); else if (!a.content && (!o.flatten || a.type === 'link')) await writeAnnot(env, pg, a, imgs); }
   }
   if (o.flatten) try { if (pdf.catalog.AcroForm()) pdf.getForm().flatten(); } catch { }
-  addMarks(pdf, st, out);
+  writeToc(pdf, st, out); addMarks(pdf, st, out);
   const m = st.meta || {}; if (m.title !== undefined) pdf.setTitle(m.title); if (m.author !== undefined) pdf.setAuthor(m.author); if (m.subject !== undefined) pdf.setSubject(m.subject); if (m.keywords !== undefined) pdf.setKeywords([m.keywords]);
   if (o.clean) clean(pdf);
   pdf.setModificationDate(new Date()); gc(pdf);
@@ -294,6 +297,12 @@ function addField(pdf, page, a) {
   if (a.ftype === 'check') form.createCheckBox(name).addToPage(page, box);
   else if (a.ftype === 'drop') { const f = form.createDropdown(name); f.addOptions((a.options || 'Option 1,Option 2').split(',').map(s => s.trim()).filter(Boolean)); f.addToPage(page, box); }
   else { const f = form.createTextField(name); if (a.ftype === 'multi') f.enableMultiline(); f.addToPage(page, box); f.setFontSize(Math.min(11, box.height * .65)); }
+}
+// A contents list changed in the app replaces the one in the file.
+function writeToc(pdf, st, out) {
+  if (!st.toc) return; const c = pdf.context; pdf.catalog.delete(N('Outlines')); const l = st.toc.map(x => ({ ...x, pg: out[st.pages.findIndex(p => p.id === x.page)] })); if (!l.length) return; const root = c.obj({ Type: 'Outlines' }), R = c.register(root), up = [{ d: root, r: R, level: -1, k: [] }];
+  for (const x of l) { while (up.at(-1).level >= x.level) up.pop(); const par = up.at(-1), d = c.obj({ Title: uni(x.title), Parent: par.r, ...(x.url ? { A: { Type: 'Action', S: 'URI', URI: PDFString.of(x.url) } } : x.pg ? { Dest: [x.pg.ref, 'Fit'] } : {}) }), r = c.register(d), prev = par.k.at(-1); if (prev) { d.set(N('Prev'), prev.r); prev.d.set(N('Next'), r); } else par.d.set(N('First'), r); par.d.set(N('Last'), r); par.k.push({ d, r }); par.d.set(N('Count'), PDFNumber.of(par.level < 0 ? par.k.length : -par.k.length)); up.push({ d, r, level: x.level, k: [] }); }
+  pdf.catalog.set(N('Outlines'), R);
 }
 function addMarks(pdf, st, out) {
   const ms = (st.marks || []).map(m => ({ t: m.title, p: out[st.pages.findIndex(p => p.id === m.page)] })).filter(m => m.p); if (!ms.length) return; const c = pdf.context;

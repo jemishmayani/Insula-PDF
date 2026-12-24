@@ -9,9 +9,9 @@ import android.print.*;
 import android.provider.*;
 import android.speech.tts.*;
 import android.util.Base64;
-import android.view.View;
+import android.view.*;
 import android.webkit.*;
-import android.widget.Toast;
+import android.widget.*;
 import org.json.JSONObject;
 import java.io.*;
 import java.util.*;
@@ -20,7 +20,8 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static final String HOME = "https://insula.app/";
     private static final int PICK = 1, SAVE = 2;
-    private WebView web;
+    private WebView web, sheet;
+    private FrameLayout root;
     private ValueCallback<Uri[]> chooser;
     private File photo;
     private boolean ready, dirty;
@@ -38,7 +39,14 @@ public class MainActivity extends Activity {
         for (File f : Files.dir(this).listFiles()) if (System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete();
         web = new WebView(this);
         web.setBackgroundColor(0xff0d1114);
-        setContentView(web);
+        // The page fills the area that the status bar, navigation bar and keyboard leave free, measured afresh each time any of them changes.
+        root = new FrameLayout(this); root.setBackgroundColor(0xff0d1114); root.addView(web, new FrameLayout.LayoutParams(-1, -1)); setContentView(root);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); bars(true);
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
+            int l = i.getSystemWindowInsetLeft(), t = i.getSystemWindowInsetTop(), r = i.getSystemWindowInsetRight(), m = i.getSystemWindowInsetBottom();
+            if (l != v.getPaddingLeft() || t != v.getPaddingTop() || r != v.getPaddingRight() || m != v.getPaddingBottom()) { v.setPadding(l, t, r, m); v.requestLayout(); web.invalidate(); }
+            return i.consumeSystemWindowInsets();
+        } });
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportZoom(false); s.setTextZoom(100);
@@ -61,6 +69,11 @@ public class MainActivity extends Activity {
             @Override public void onStop(String id, boolean i) { reply(id, false); }
         });
     }
+
+    private void bars(boolean dark) { root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* light navigation bar */)); }
+    // Some phones do not say when the keyboard has gone, for example after a system box closes. Asking again puts the page back to full size.
+    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on && root != null) { root.requestApplyInsets(); root.postDelayed(new Runnable() { @Override public void run() { root.requestApplyInsets(); } }, 400); } }
+    @Override protected void onResume() { super.onResume(); if (root != null) root.requestApplyInsets(); }
 
     /** Everything is served from inside the app. Any other address gets an empty refusal, so nothing goes online. */
     private WebResourceResponse serve(Uri u) {
@@ -100,9 +113,9 @@ public class MainActivity extends Activity {
                 Intent c = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION); c.setClipData(ClipData.newRawUri("", u));
                 startActivityForResult(c, PICK); return true;
             }
-            StringBuilder a = new StringBuilder(); for (String x : p.getAcceptTypes()) a.append(x).append(' '); String t = a.toString(); boolean img = t.contains("image/"), pdf = t.contains("pdf");
-            Intent c = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(img && !pdf ? "image/*" : pdf && !img ? "application/pdf" : t.contains("text/") ? "text/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
-            if (img && pdf) c.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+            StringBuilder a = new StringBuilder(); for (String x : p.getAcceptTypes()) a.append(x).append(' '); String t = a.toString(); boolean img = t.contains("image/"), pdf = t.contains("pdf"), any = t.contains(".docx") || t.contains("p12") || t.contains(".txt") && pdf;
+            Intent c = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(any ? "*/*" : img && !pdf ? "image/*" : pdf && !img ? "application/pdf" : t.contains("text/") ? "text/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+            if (img && pdf && !any) c.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
             startActivityForResult(c, PICK); return true;
         } catch (ActivityNotFoundException e) { photo = null; chooser = null; cb.onReceiveValue(null); Toast.makeText(this, "No app on this phone can do that", Toast.LENGTH_LONG).show(); return true; }
     }
@@ -129,7 +142,7 @@ public class MainActivity extends Activity {
 
     /** What the shared app may ask of the phone. */
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); } }); }
+        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
         @JavascriptInterface public void begin(String id, String name) throws IOException { File f = new File(getCacheDir(), "part" + System.nanoTime()); new FileOutputStream(f).close(); parts.put(id, f); names.put(id, safe(name)); }
         @JavascriptInterface public void chunk(String id, String b64) throws IOException { FileOutputStream o = new FileOutputStream(parts.get(id), true); o.write(Base64.decode(b64, Base64.NO_WRAP)); o.close(); }
         @JavascriptInterface public void finish(final String id, String path) { runOnUiThread(new Runnable() { @Override public void run() {
@@ -151,6 +164,22 @@ public class MainActivity extends Activity {
             Locale l = Locale.getDefault(); if (t.matches("(?s).*[\\u0900-\\u097f].*")) l = new Locale("hi", "IN"); else if (t.matches("(?s).*[\\u0a80-\\u0aff].*")) l = new Locale("gu", "IN"); else if (!l.getLanguage().equals("en")) l = Locale.UK;
             tts.setLanguage(l); tts.setSpeechRate(rate); if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) reply(id, false);
         }
+        @JavascriptInterface public void look(final String c, final boolean dark) { runOnUiThread(new Runnable() { @Override public void run() { try { root.setBackgroundColor(android.graphics.Color.parseColor(c)); bars(dark); } catch (IllegalArgumentException e) { } } }); }
+        /** The only time this app goes online: the version check, when the person asked for it. */
+        @JavascriptInterface public void latest(final String id) { new Thread() { @Override public void run() {
+            String r = null; try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest").openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(15000); c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "Insula-PDF"); if (c.getResponseCode() == 200) { InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0 && o.size() < 2000000) o.write(b, 0, n); r = o.toString("UTF-8"); } c.disconnect(); } catch (Exception e) { } reply(id, r);
+        } }.start(); }
+        /** Draws finished pages in a hidden view without scripts and saves them as a PDF. */
+        @JavascriptInterface public void pdf(final String id, final float w, final float h) { names.remove(id); final File src = parts.remove(id); runOnUiThread(new Runnable() { @Override public void run() {
+            final String html; try { InputStream in = new FileInputStream(src); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); in.close(); html = o.toString("UTF-8"); } catch (IOException e) { reply(id, null); return; } src.delete();
+            if (sheet != null) { root.removeView(sheet); sheet.destroy(); } sheet = new WebView(MainActivity.this); sheet.getSettings().setJavaScriptEnabled(false); sheet.getSettings().setBlockNetworkLoads(true); sheet.getSettings().setAllowFileAccess(false); sheet.getSettings().setAllowContentAccess(false); sheet.setVisibility(View.INVISIBLE); root.addView(sheet, 0, new FrameLayout.LayoutParams(-1, -1));
+            sheet.setWebViewClient(new WebViewClient() { private boolean once; @Override public void onPageFinished(WebView v, String u) { if (once) return; once = true; v.postDelayed(new Runnable() { @Override public void run() {
+                final File f = new File(Files.dir(MainActivity.this), "made" + System.nanoTime() + ".pdf"); PrintAttributes.MediaSize m = new PrintAttributes.MediaSize("insula", "Insula", Math.max(1, Math.round(w / 72 * 1000)), Math.max(1, Math.round(h / 72 * 1000)));
+                PrintAttributes a = new PrintAttributes.Builder().setMediaSize(m).setResolution(new PrintAttributes.Resolution("r", "r", 600, 600)).setMinMargins(PrintAttributes.Margins.NO_MARGINS).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build();
+                PdfMaker.write(sheet.createPrintDocumentAdapter("Insula"), a, f, new PdfMaker.Done() { @Override public void on(boolean ok) { if (ok && f.length() > 100) { String k = String.valueOf(++count); opened.put(k, Files.uri(f)); reply(id, HOME + "__open/" + k); } else reply(id, null); root.removeView(sheet); sheet.destroy(); sheet = null; } });
+            } }, 300); } });
+            sheet.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+        } }); }
         @JavascriptInterface public void hush() { tts.stop(); }
         @JavascriptInterface public void dirty(boolean v) { dirty = v; }
     }
