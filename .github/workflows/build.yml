@@ -127,6 +127,7 @@ jobs:
           if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/k"; export ANDROID_KEYSTORE="$RUNNER_TEMP/k"; else unset ANDROID_KEYSTORE_PASSWORD; fi
           bash android/build.sh
           mkdir apk; if [ -n "$KEY_B64" ]; then cp dist/Insula-PDF-Android.apk apk/; else cp dist/Insula-PDF-Android.apk apk/Insula-PDF-Android-TEST-KEY.apk; fi
+      - run: sudo apt-get update -q && sudo apt-get install -yq python3-pil # compares screenshots
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Run on a virtual phone
         uses: reactivecircus/android-emulator-runner@v2

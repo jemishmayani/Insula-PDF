@@ -12,10 +12,9 @@ adb logcat -d > /tmp/log.txt; grep -E "chromium|AndroidRuntime|insula" /tmp/log.
 R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || ! adb shell pidof com.insula.pdf > /dev/null; then echo "::error::android: the app crashed: $(grep -A4 'FATAL EXCEPTION' /tmp/log.txt | tr '\n' ' ' | cut -c1-600)"; exit 1; fi
 case "$R" in *"pages=3"*"Test page 2 Foot 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
-python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
+/usr/bin/python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
 import subprocess,sys
-try: from PIL import Image
-except ImportError: subprocess.run([sys.executable,'-m','pip','install','-q','--break-system-packages','pillow'],check=True); from PIL import Image
+from PIL import Image
 a,b=[Image.open(f'tests/out/android-{n}.png').convert('RGB') for n in ('pdf','after-keyboard')]; w,h=a.size
 row=lambda i,y:[i.getpixel((x,y)) for x in range(0,w,w//40)]
 bad=sum(sum(abs(p-q) for p,q in zip(c,d))>60 for y in (h*90//100,h*93//100) for c,d in zip(row(a,y),row(b,y)))
