@@ -1,0 +1,145 @@
+// Open documents, undo history, pages on screen, and crash recovery.
+import * as pdfjs from '../lib/pdf.js';
+import { shapes, toSvg, uid, inv, ap, boxPt, corners, isBox, boundsOf, clamp, quadPoly, measure } from './core.js';
+import { importAnnots, loadLib } from './pdfio.js';
+import { getLines } from './text.js';
+import * as host from './host.js';
+const worker = new pdfjs.PDFWorker({ port: new Worker(new URL('../lib/pdf.worker.js', import.meta.url), { type: 'module' }) }); // shared by every open file
+export { pdfjs };
+export const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+export const S = { docs: [], cur: null, tool: 'read', mode: 'read', sel: [], live: null, find: null, spoken: null, zoom: 1, fit: 'w', two: 0, single: false, pageView: '', imgSeq: 0 };
+export const bus = {}; // filled in by the other modules
+export const cfg = Object.assign({ author: 'Me', theme: '', styles: {}, sigs: [], stamps: [], scale: 2.54 / 72, unit: 'cm', finger: true, smart: false }, JSON.parse(localStorage.getItem('insula') || '{}'));
+export const saveCfg = () => { try { localStorage.setItem('insula', JSON.stringify(cfg)); } catch { toast('Settings could not be stored'); } };
+export const cur = () => S.cur;
+let tt; export function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3600); }
+export async function busy(label, fn) {
+  const b = $('#busy'), p = b.querySelector('progress'); b.querySelector('b').textContent = label; p.removeAttribute('value'); b.hidden = false; await new Promise(r => setTimeout(r, 30));
+  try { return await fn((k, n, m) => { p.max = n; p.value = k; if (m) b.querySelector('b').textContent = m; }); } catch (e) { console.error(e); toast(`That didn't work: ${e.message || e}`); return undefined; } finally { b.hidden = true; }
+}
+const opts = { cMapUrl: new URL('../lib/cmaps/', import.meta.url).href, cMapPacked: true, standardFontDataUrl: new URL('../lib/fonts14/', import.meta.url).href, isEvalSupported: false };
+export async function pdfOpen(bytes, password) { return pdfjs.getDocument({ data: bytes.slice(), password, worker, ...opts }).promise; }
+export async function addSource(doc, bytes, sid = uid()) {
+  const pdf = await pdfOpen(bytes), pages = []; for (let i = 1; i <= pdf.numPages; i += 32) pages.push(...await Promise.all(Array.from({ length: Math.min(32, pdf.numPages - i + 1) }, (_, k) => pdf.getPage(i + k))));
+  doc.src[sid] = { bytes, pdf, pages }; return sid;
+}
+export async function makeDoc(name, bytes, path, askPw) {
+  let password; for (;;) { try { const t = await pdfOpen(bytes, password); await t.destroy(); break; } catch (e) { if (e.name !== 'PasswordException') throw new Error('this file is damaged or is not a PDF'); password = await askPw(e.code === 2); if (password == null) return null; } }
+  let enc = false; if (password !== undefined || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes.subarray(-4096)))) { try { const l = await loadLib(bytes, { password: password || '' }); enc = true; bytes = await l.save({ updateFieldAppearances: false }); } catch (e) { console.warn(e); throw new Error('this file uses a protection type that cannot be unlocked here'); } }
+  const doc = { id: uid(), name, path, src: {}, imgs: {}, undo: [], redo: [], dirty: false, pw: password || '', page: 0 }; void enc; await fill(doc, bytes); return doc;
+}
+export async function fill(doc, bytes) {
+  const r = await importAnnots(bytes); if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
+  const sid = await addSource(doc, r.bytes), pages = doc.src[sid].pages.map((_, i) => ({ id: uid(), sid, idx: i, rot: 0, crop: null }));
+  doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} };
+}
+export function commit(patch, d = S.cur, quiet) { const old = d.st; d.undo.push(old); if (d.undo.length > 200) d.undo.shift(); d.redo = []; d.st = { ...old, ...patch }; changed(d, old, quiet); }
+export function changed(d, old, quiet) { d.dirty = true; host.setDirty(true); if (d === S.cur) { S.sel = S.sel.filter(i => d.st.annots.some(a => a.id === i)); if (old.pages !== d.st.pages) layout(); else drawAll(); if (!quiet) bus.panels(); bus.chrome(); } stash(d); }
+export function undo(back = true) { const d = S.cur; if (!d) return; const a = back ? d.undo : d.redo, b = back ? d.redo : d.undo; if (!a.length) return; const old = d.st; b.push(old); d.st = a.pop(); changed(d, old); if (old.form !== d.st.form) $$('.pg').forEach(e => { e.querySelector('.flds')?.remove(); if (e._key) fields(e); }); }
+export const stamp = a => ({ id: uid(), author: cfg.author, created: Date.now(), modified: Date.now(), note: '', replies: [], ...a });
+export const addAnnots = (l, sel) => { l = l.map(stamp); if (sel) S.sel = l.map(a => a.id); commit({ annots: [...S.cur.st.annots, ...l] }); return l; };
+export const patchAnnots = (map, quiet) => commit({ annots: S.cur.st.annots.map(a => map[a.id] ? { ...a, ...map[a.id], modified: Date.now() } : a) }, S.cur, quiet);
+export const delAnnots = ids => commit({ annots: S.cur.st.annots.filter(a => !ids.includes(a.id)) });
+export const getA = id => S.cur?.st.annots.find(a => a.id === id);
+export const pageOf = (id, d = S.cur) => d.st.pages.find(p => p.id === id);
+
+/* geometry of one page as shown */
+export function geo(p, d = S.cur) {
+  const pg = d.src[p.sid].pages[p.idx], R = ((pg.rotate + p.rot) % 360 + 360) % 360, k = R + String(p.crop); pg._geo ||= {}; if (pg._geo[k]) return pg._geo[k];
+  const v = pg.getViewport({ scale: 1, rotation: R }); let x = 0, y = 0, w = v.width, h = v.height;
+  if (p.crop) { const r = v.convertToViewportRectangle(p.crop); x = Math.min(r[0], r[2]); y = Math.min(r[1], r[3]); w = Math.abs(r[2] - r[0]); h = Math.abs(r[3] - r[1]); }
+  const M = pg.getViewport({ scale: 1, rotation: R, offsetX: -x, offsetY: -y }).transform; return pg._geo[k] = { pg, R, x, y, w, h, fw: v.width, fh: v.height, M, I: inv(M), vp: s => pg.getViewport({ scale: s, rotation: R, offsetX: -x * s, offsetY: -y * s }) };
+}
+// Text on a page: what the file contains, plus text boxes that were typed or changed here.
+export async function linesOf(p, d = S.cur) {
+  const own = d.st.annots.filter(a => a.page === p.id && (a.type === 'text' || a.type === 'callout')).flatMap(a => shapes(a).filter(s => s.k === 'text').map(s => { const t = s.rot * Math.PI / 180, xs = [], xe = []; let q = 0; for (let i = 1; i <= s.str.length; i++) { xs.push(q); q = measure(s.str.slice(0, i), s, s.size); xe.push(q); } return { o: [s.x, s.y], u: [Math.cos(t), Math.sin(t)], size: s.size, w: s.w, str: s.str, xs, xe, ann: a.id }; }));
+  const l = await getLines(d.src[p.sid].pages[p.idx]); return own.length ? [...l, ...own] : l;
+}
+export const Z = () => S.zoom * 96 / 72;
+
+/* pages on screen */
+const io = new IntersectionObserver(es => es.forEach(e => { e.target._near = e.isIntersecting; if (e.isIntersecting) queue(e.target); else drop(e.target); }), { root: $('#view'), rootMargin: '700px 200px' });
+let q = [], working = 0; const queue = el => { if (!q.includes(el)) q.push(el); pump(); };
+async function pump() { while (working < 2 && q.length) { const mid = $('#view').scrollTop + innerHeight / 3; q.sort((a, b) => Math.abs(a.offsetTop - mid) - Math.abs(b.offsetTop - mid)); const el = q.shift(); if (!el.isConnected || !el._near) continue; working++; render(el).catch(e => { if (e?.name !== 'RenderingCancelledException') console.error(e); }).finally(() => { working--; pump(); }); } }
+function drop(el) { el._task?.cancel(); el._key = null; el.querySelectorAll('canvas,.tlw,.flds').forEach(n => { if (n.tagName === 'CANVAS') n.width = n.height = 0; n.remove(); }); }
+export function layout() {
+  const box = $('#pages'), d = S.cur; if (!d) { box.replaceChildren(); return; } const z = Z(), have = new Map([...box.children].map(e => [e.dataset.p, e])); box.className = (S.two && !S.single ? 'two' : '') + (S.two === 2 ? ' cover' : '');
+  const list = S.single ? d.st.pages.slice(d.page, d.page + 1) : d.st.pages;
+  const els = list.map(p => { let e = have.get(p.id); if (!e) { e = document.createElement('div'); e.className = 'pg'; e.dataset.p = p.id; e.innerHTML = '<svg class="mu"></svg><svg class="an"></svg>'; } const g = geo(p); e._p = p; e.style.width = g.w * z + 'px'; e.style.height = g.h * z + 'px'; return e; });
+  for (const e of box.children) if (!els.includes(e)) { io.unobserve(e); drop(e); } const same = box.children.length === els.length && els.every((e, i) => box.children[i] === e); if (!same) box.replaceChildren(...els); for (const e of els) { io.observe(e); if (e._near) queue(e); } drawAll(); bus.chrome?.();
+}
+const small = matchMedia('(pointer:coarse)').matches;
+async function render(el) {
+  const p = el._p, d = S.cur, g = geo(p), z = Z(), key = [p.sid, p.idx, g.R, p.crop, z.toFixed(4), devicePixelRatio].join(); if (el._key === key) return; const base = [p.sid, p.idx, g.R, p.crop].join(), swap = el._base !== base; el._key = key; el._base = base;
+  let r = Math.max(1, devicePixelRatio || 1); const cap = small ? 9e6 : 24e6; if (g.w * g.h * z * z * r * r > cap) r = Math.sqrt(cap / (g.w * g.h * z * z));
+  el._task?.cancel(); const c = document.createElement('canvas'); c.width = Math.ceil(g.w * z * r); c.height = Math.ceil(g.h * z * r); const task = el._task = g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(z * r), annotationMode: 2 });
+  try { await task.promise; } catch (e) { if (el._key === key) el._key = null; throw e; } if (el._key !== key || d !== S.cur) return;
+  el.querySelector('canvas')?.remove(); el.prepend(c); if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
+}
+function sizeText(el, z) { const w = el.querySelector('.tlw'); if (!w) return; const g = geo(el._p); w.style.cssText = `left:${-g.x * z}px;top:${-g.y * z}px;width:${g.fw * z}px;height:${g.fh * z}px;--scale-factor:${z}`; }
+async function texts(el, g, z) { el.querySelector('.tlw')?.remove(); const w = document.createElement('div'), t = document.createElement('div'); w.className = 'tlw'; t.className = 'textLayer'; w.append(t); el.append(w); sizeText(el, z); const v = g.pg.getViewport({ scale: z, rotation: g.R }); await new pdfjs.TextLayer({ textContentSource: g.pg.streamTextContent(), container: t, viewport: v }).render(); if (g.R % 180) { t.style.width = g.fh * z + 'px'; t.style.height = g.fw * z + 'px'; t.style.inset = '0 auto auto 0'; } else { t.style.width = t.style.height = ''; } }
+/* form fields and links */
+export async function fields(el) {
+  const p = el._p, g = geo(p), d = S.cur, an = await g.pg.getAnnotations(); if (el.querySelector('.flds') || !el._key) return; const box = document.createElement('div'); box.className = 'flds'; const ro = p.sid !== d.st.primary;
+  for (const a of an) {
+    const put = e => { const [x0, y0] = ap(g.M, a.rect[0], a.rect[1]), [x1, y1] = ap(g.M, a.rect[2], a.rect[3]); e._r = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)]; box.append(e); };
+    if (a.subtype === 'Link') { if (!a.url && !a.dest) continue; const e = document.createElement('a'); e.title = a.url || 'Go to page'; e.onclick = () => a.url ? host.link(a.url) : goDest(a.dest, p.sid); put(e); }
+    else if (a.subtype === 'Widget' && !a.hidden) {
+      const n = a.fieldName, has = n in d.st.form, set = v => commit({ form: { ...S.cur.st.form, [n]: v } }, S.cur, true); let e;
+      if (a.fieldType === 'Tx') { e = document.createElement(a.multiLine ? 'textarea' : 'input'); e.value = has ? d.st.form[n] : a.fieldValue || ''; if (a.maxLen) e.maxLength = a.maxLen; e._fs = a.defaultAppearanceData?.fontSize || 0; if (a.password) e.type = 'password'; e.onchange = () => { set(e.value); sync(n, e.value, e); }; }
+      else if (a.checkBox) { e = document.createElement('input'); e.type = 'checkbox'; e.checked = has ? !!d.st.form[n] : a.fieldValue === a.exportValue; e.onchange = () => { set(e.checked); }; }
+      else if (a.radioButton) { e = document.createElement('input'); e.type = 'radio'; e.name = 'q' + n; e.checked = (has ? d.st.form[n] : a.fieldValue) === a.buttonValue; e.onchange = () => set(a.buttonValue); }
+      else if (a.fieldType === 'Ch') { e = document.createElement('select'); if (!a.options.some(o => o.exportValue === '')) e.append(new Option('', '')); for (const o of a.options) e.append(new Option(o.displayValue, o.displayValue)); const v = has ? d.st.form[n] : [].concat(a.fieldValue || '')[0]; e.value = a.options.find(o => o.exportValue === v || o.displayValue === v)?.displayValue || ''; e.onchange = () => set(e.value); }
+      else continue; e.title = a.alternativeText || n || ''; e.dataset.n = n; e.disabled = a.readOnly || ro; put(e);
+    }
+  }
+  el.append(box); scaleFields(el);
+}
+const sync = (n, v, me) => $$('.flds [data-n]').forEach(e => { if (e !== me && e.dataset.n === n) e.value = v; });
+function scaleFields(el) { const z = Z(); el.querySelectorAll('.flds>*').forEach(e => { const r = e._r; e.style.cssText = `left:${r[0] * z}px;top:${r[1] * z}px;width:${r[2] * z}px;height:${r[3] * z}px;font-size:${(e._fs || clamp(r[3] * .62, 6, 11)) * z}px`; }); }
+export async function goDest(dest, sid = S.cur.st.primary) { const pdf = S.cur.src[sid].pdf; try { const x = typeof dest === 'string' ? await pdf.getDestination(dest) : dest; if (!x) return; const i = typeof x[0] === 'object' ? await pdf.getPageIndex(x[0]) : x[0], k = S.cur.st.pages.findIndex(p => p.sid === sid && p.idx === i); if (k >= 0) go(k); } catch { } }
+export async function goSourceId(sid) { return sid; }
+
+/* drawing layer */
+export const drawAll = () => { $$('#pages .pg').forEach(drawPage); bus.placeProps?.(); };
+const HS = [['nw', 0, 0], ['n', .5, 0], ['ne', 1, 0], ['e', 1, .5], ['se', 1, 1], ['s', .5, 1], ['sw', 0, 1], ['w', 0, .5]];
+export const frame = a => isBox(a) ? a : a.paths ? (b => ({ x: b[0], y: b[1], w: Math.max(1, b[2] - b[0]), h: Math.max(1, b[3] - b[1]), rot: 0 }))(boundsOf(a.paths.flat())) : null;
+// Highlighter ink lives in its own layer so it can darken the page like real ink does.
+const MU = a => a.type === 'hl' || a.type === 'marker';
+export function annSvg(p, d = S.cur, hit, mu) {
+  return d.st.annots.concat(S.live?.add || []).filter(a => a.page === p.id && a.id !== S.editing && (hit || MU(a) === !!mu)).map(a0 => { const a = S.live?.map?.[a0.id] || a0, l = shapes(a); let h = ''; if (hit) { if (a.quads) h = a.quads.map(q => `<path class="hitf" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (isBox(a) && ['text', 'callout', 'note', 'stamp', 'img', 'mark', 'field', 'link', 'redact', 'white'].includes(a.type)) h = `<path class="hitf" d="M${corners(a).map(c => c.join(' ')).join('L')}Z"/>`; else h = l.filter(s => s.k === 'path').map(s => `<path class="hit" stroke-width="${Math.max(9, (s.w || 1) + 6)}" d="${s.d.map(c => c[0] + c.slice(1).join(' ')).join('')}"/>`).join(''); } return `<g data-id="${a.id}">${hit && MU(a) ? '' : toSvg(l, d.imgs)}${h}</g>`; }).join('');
+}
+export function drawPage(el) {
+  const p = el._p; if (!p || !S.cur?.src[p.sid]) return; const g = geo(p), svg = el.querySelector('svg.an'), z = Z(), r = (small ? 9 : 5) / z; svg.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`); let o = annSvg(p, S.cur, true);
+  const F = S.find; if (F) o += F.hits.map((h, i) => h.page === p.id ? h.quads.map(q => `<path class="fnd${i === F.i ? ' on' : ''}" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('') : '').join('');
+  if (S.spoken?.page === p.id) o += S.spoken.quads.map(q => `<path class="spk" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('');
+  if (S.live?.boxes?.[p.id]) o += S.live.boxes[p.id];
+  for (const id of S.sel) { const a = S.live?.map?.[id] || getA(id); if (!a || a.page !== p.id || S.editing === id) continue; const f = frame(a), H = (k, x, y, c = 'pointer') => `<circle class="h" data-h="${k}" data-for="${id}" cx="${x}" cy="${y}" r="${r}" stroke-width="${1.4 / z}" style="cursor:${c}"/>`;
+    if (f) { o += `<path class="sbox" d="M${corners(f).map(c => c.join(' ')).join('L')}Z"/>`; if (S.sel.length === 1 && a.type !== 'note') { for (const [k, u, v] of HS) if (a.type !== 'mark' || k.length === 2) o += H(k, ...boxPt(f, u * f.w, v * f.h), 'nwse-resize'); if (isBox(a)) o += H('rot', ...boxPt(f, f.w / 2, -22 / z), 'grab'); if (a.tip) o += H('tip', a.tip[0], a.tip[1], 'move'); } }
+    else if (a.pts && S.sel.length === 1) a.pts.forEach((c, i) => o += H('p' + i, c[0], c[1], 'move')); else if (a.quads) o += a.quads.map(q => `<path class="sbox" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (a.pts) { const b = boundsOf(a.pts); o += `<path class="sbox" d="M${b[0]} ${b[1]}H${b[2]}V${b[3]}H${b[0]}Z"/>`; } }
+  if (S.etext?.[p.id] && S.tool === 'etext') o += S.etext[p.id].map((q, i) => `<path class="lbox" data-l="${i}" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('');
+  const mu = el.querySelector('svg.mu'); mu.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`); mu.innerHTML = `<g transform="matrix(${g.M.join(' ')})">${annSvg(p, S.cur, false, true)}</g>`;
+  svg.innerHTML = `<g transform="matrix(${g.M.join(' ')})">${o}</g>`;
+}
+
+/* zoom and navigation */
+export function setZoom(z, at, fit = '') {
+  const v = $('#view'), d = S.cur; if (!d) return; z = clamp(z, .1, 8); const r = v.getBoundingClientRect(), x = at ? at[0] - r.left : r.width / 2, y = at ? at[1] - r.top : 0; let el = [...$('#pages').children].find(e => e.offsetTop + e.offsetHeight > v.scrollTop + y) || $('#pages').firstElementChild; const fx = el ? (v.scrollLeft + x - el.offsetLeft) / el.offsetWidth : 0, fy = el ? (v.scrollTop + y - el.offsetTop) / el.offsetHeight : 0;
+  S.zoom = z; S.fit = fit; for (const e of $('#pages').children) { const g = geo(e._p); e.style.width = g.w * Z() + 'px'; e.style.height = g.h * Z() + 'px'; sizeText(e, Z()); scaleFields(e); } if (el) { v.scrollLeft = el.offsetLeft + fx * el.offsetWidth - x; v.scrollTop = el.offsetTop + fy * el.offsetHeight - y; }
+  clearTimeout(setZoom.t); setZoom.t = setTimeout(() => { for (const e of $('#pages').children) if (e._near) queue(e); drawAll(); }, 130); bus.chrome();
+}
+export function fit(k = S.fit || 'w') { const d = S.cur; if (!d) return; const v = $('#view'), g = geo(d.st.pages[clamp(d.page, 0, d.st.pages.length - 1)]), n = S.two && !S.single ? 2 : 1, W = v.clientWidth - (innerWidth < 760 ? 14 : 64), H = v.clientHeight - (innerWidth < 760 ? 150 : 110); const w = W / (g.w * n * 96 / 72); setZoom(k === 'p' ? Math.min(w, H / (g.h * 96 / 72)) : Math.min(w, innerWidth < 760 ? 9 : 1.6), null, k); }
+export function go(i, y) { const d = S.cur; if (!d) return; i = clamp(i, 0, d.st.pages.length - 1); d.page = i; if (S.single) { layout(); $('#view').scrollTop = 0; } const el = $(`#pages .pg[data-p="${d.st.pages[i].id}"]`); if (el) $('#view').scrollTop = el.offsetTop - 14 + (y || 0); bus.chrome(); }
+export function reveal(page, pt) { const i = S.cur.st.pages.findIndex(p => p.id === page); if (i < 0) return; const g = geo(S.cur.st.pages[i]), [, y] = ap(g.M, ...pt), v = $('#view'), el = $(`#pages .pg[data-p="${page}"]`); if (el) { const t = el.offsetTop + y * Z(); if (t > v.scrollTop + 40 && t < v.scrollTop + v.clientHeight - 60) return; } go(i, y * Z() - v.clientHeight / 3); }
+$('#view').addEventListener('scroll', () => { const d = S.cur; if (!d || S.single) return; const v = $('#view'), m = v.scrollTop + v.clientHeight * .4, l = $('#pages').children; let k = 0; for (let i = 0; i < l.length; i++) if (l[i].offsetTop <= m) k = i; if (k !== d.page) { d.page = k; bus.chrome(); bus.thumbMark?.(); } d.scroll = v.scrollTop; bus.scrolled?.(); bus.placeProps?.(); }, { passive: true });
+
+/* crash recovery and recents (kept on this device only) */
+const db = new Promise((r, j) => { const o = indexedDB.open('insula', 1); o.onupgradeneeded = () => { o.result.createObjectStore('docs', { keyPath: 'id' }); o.result.createObjectStore('src'); }; o.onsuccess = () => r(o.result); o.onerror = () => j(o.error); }); db.catch(() => { });
+const tx = async (m, f) => { const t = (await db).transaction(['docs', 'src'], m), v = f(t.objectStore('docs'), t.objectStore('src')); return new Promise((r, j) => { t.oncomplete = () => r(v?.result); t.onerror = t.onabort = () => j(t.error); }); };
+export function stash(d, now) { if (d.pw) return; // never keep an unlocked copy of a protected file
+  clearTimeout(d.t); d.t = setTimeout(async () => { try { await shot(d); const sids = [...new Set([d.st.primary, ...d.st.pages.map(p => p.sid)])]; await tx('readwrite', (a, b) => { for (const s of sids) b.put(d.src[s].bytes, s); a.put({ id: d.id, thumb: d.thumb, name: d.name, path: d.path, st: d.st, imgs: d.imgs, sids, dirty: d.dirty, at: Date.now() }); }); await tidy(); } catch (e) { console.warn('recovery copy not stored', e); } }, now ? 0 : 1500); }
+async function shot(d) { const p = d.st.pages[0], k = [p.sid, p.idx, p.rot, p.crop].join(); if (d.thumbKey === k) return; const g = geo(p, d), c = document.createElement('canvas'), w = 260; c.width = w; c.height = Math.min(520, w * g.h / g.w); await g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(w / g.w), annotationMode: 1 }).promise; d.thumb = c.toDataURL('image/jpeg', .82); d.thumbKey = k; } // small picture for the home screen
+async function tidy() { const all = (await tx('readonly', a => a.getAll())).sort((a, b) => b.at - a.at), drop = all.slice(12).filter(d => !S.docs.some(x => x.id === d.id)), keep = new Set(all.filter(d => !drop.includes(d)).flatMap(d => d.sids)), keys = await tx('readonly', (a, b) => b.getAllKeys()); await tx('readwrite', (a, b) => { drop.forEach(d => a.delete(d.id)); keys.forEach(k => { if (!keep.has(k)) b.delete(k); }); }); }
+export const recents = async () => { try { return (await tx('readonly', a => a.getAll())).sort((a, b) => b.at - a.at); } catch { return []; } };
+export const forget = async id => { try { await tx('readwrite', a => a.delete(id)); await tidy(); } catch { } };
+export async function restore(id) { const r = await tx('readonly', a => a.get(id)), d = { id: r.id, name: r.name, path: r.path, thumb: r.thumb, pw: r.pw || '', src: {}, imgs: r.imgs, undo: [], redo: [], st: r.st, dirty: r.dirty, page: 0 }; for (const s of r.sids) await addSource(d, await tx('readonly', (a, b) => b.get(s)), s); return d; }

@@ -1,0 +1,114 @@
+{
+  "name": "insula-pdf",
+  "productName": "Insula PDF",
+  "version": "1.0.0",
+  "description": "Read, annotate, edit, sign, protect and convert PDFs",
+  "author": {
+    "name": "Dr Jemish Mayani",
+    "email": "insula-pdf@users.noreply.github.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "desktop/main.js",
+  "homepage": "https://github.com/jemishmayani/Insula-PDF",
+  "scripts": {
+    "libs": "node tools/libs.mjs",
+    "start": "electron .",
+    "win": "bash desktop/build-win.sh",
+    "linux": "electron-builder --linux",
+    "mac": "electron-builder --mac",
+    "android": "bash android/build.sh",
+    "icons": "node tools/icons.mjs",
+    "test": "node tests/desktop.mjs"
+  },
+  "devDependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@electron/packager": "^19.0.0",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/arimo": "^5.0.0",
+    "@fontsource/caveat": "^5.0.0",
+    "@fontsource/cousine": "^5.0.0",
+    "@fontsource/dancing-script": "^5.0.0",
+    "@fontsource/great-vibes": "^5.0.0",
+    "@fontsource/tinos": "^5.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/guj": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0",
+    "lucide-static": "^1.96.0",
+    "pdfjs-dist": "^4.10.38",
+    "playwright-core": "^1.66.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "build": {
+    "appId": "com.insula.pdf",
+    "productName": "Insula PDF",
+    "electronVersion": "45.8.2",
+    "files": [
+      "src/**/*",
+      "desktop/*.js",
+      "desktop/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop"
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en",
+      "en-US",
+      "en-GB",
+      "hi",
+      "gu"
+    ],
+    "npmRebuild": false,
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF document",
+        "role": "Editor",
+        "mimeType": "application/pdf"
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "desktop/icon.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "desktop/icon.png",
+      "maintainer": "Dr Jemish Mayani <insula-pdf@users.noreply.github.com>",
+      "artifactName": "Insula-PDF-Linux.${ext}",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "desktop/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Insula-PDF-Mac-${arch}.${ext}"
+    },
+    "publish": null,
+    "copyright": "Copyright © 2026 Dr Jemish Mayani"
+  },
+  "desktopName": "insula-pdf.desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jemishmayani/Insula-PDF.git"
+  }
+}

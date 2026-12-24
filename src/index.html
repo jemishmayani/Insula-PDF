@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Insula PDF</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:">
+<link rel="stylesheet" href="style.css"><script src="js/theme.js"></script></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="nib" viewBox="46 26 108 152"><path d="M76 32H124A6 6 0 0 1 130 38V50H70V38A6 6 0 0 1 76 32Z" fill="#B97F0A"/><path fill-rule="evenodd" d="M70 58H130C132 78 142 92 148 104L103 170Q100 174 97 170L52 104C58 92 68 78 70 58ZM83 102A17 17 0 0 0 97 118.700V156A3 3 0 0 0 103 156V118.700A17 17 0 1 0 83 102Z" fill="#F2B824"/><circle cx="100" cy="102" r="8" fill="#F2B824"/></symbol></svg>
+<header id="bar">
+<button id="homeBtn" title="Home" aria-label="Home"><span class="logo"><svg viewBox="0 0 24 24"><use href="#nib" x="4" y="3" width="16" height="18"/></svg></span><b>Insula PDF</b></button>
+<button id="tgLeft" data-i="panel" title="Pages and contents (F4)" aria-label="Pages and contents"></button>
+<div id="tabs" role="tablist"></div>
+<div class="acts"><button id="undo" data-i="undo" title="Undo (Ctrl+Z)" aria-label="Undo"></button><button id="redo" data-i="redo" title="Redo (Ctrl+Y)" aria-label="Redo"></button><i></i><button id="find" data-i="search" title="Search (Ctrl+F)" aria-label="Search"></button><button id="tgRight" data-i="note" title="Comments" aria-label="Comments"></button><button id="print" data-i="print" title="Print (Ctrl+P)" aria-label="Print"></button><button id="tgTools" title="All tools (Ctrl+K to search)"></button><button id="save" class="pri" title="Save (Ctrl+S)">Save</button></div></header>
+<main id="main">
+<aside id="left"><div class="seg" id="leftTabs"></div><div id="leftBody"></div></aside>
+<section id="stage"><div id="findbar" hidden></div><div id="view" tabindex="0"><div id="pages"></div></div><div id="grid" hidden></div><div id="home" hidden></div><div id="selmenu" class="float" hidden></div>
+<div id="props" class="float" hidden></div>
+<div id="strip" class="float" role="toolbar" aria-label="Tools"></div>
+<div id="pager" class="float"><button id="prev" data-i="up" title="Previous page" aria-label="Previous page"></button><label><input id="pno" inputmode="numeric" aria-label="Page number"><span id="pcount"></span></label><button id="next" data-i="down" title="Next page" aria-label="Next page"></button></div>
+<div id="zoomer" class="float"><button id="zout" data-i="minus" title="Zoom out" aria-label="Zoom out"></button><button id="zval" title="Type a zoom level">100%</button><button id="zin" data-i="plus" title="Zoom in" aria-label="Zoom in"></button><button id="fitw" data-i="fitw" title="Fit width" aria-label="Fit width"></button><button id="fitp" data-i="fitp" title="Fit page" aria-label="Fit page"></button></div>
+<span id="msg" hidden></span></section>
+<aside id="right" hidden></aside>
+<aside id="tools" hidden></aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div><div id="busy" hidden><div><b></b><progress></progress></div></div><div id="printArea"></div>
+<input type="file" id="file" hidden>
+<script type="module" src="js/app.js"></script>
+</body></html>

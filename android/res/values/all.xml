@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app">Insula PDF</string><color name="bar">#0d1114</color>
+<style name="T" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:colorPrimaryDark">@color/bar</item><item name="android:statusBarColor">@color/bar</item><item name="android:navigationBarColor">#17161f</item><item name="android:windowBackground">@color/bar</item></style></resources>

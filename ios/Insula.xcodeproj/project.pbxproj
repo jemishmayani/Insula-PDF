@@ -1,0 +1,28 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1; classes = {}; objectVersion = 56;
+	objects = {
+		510000000000000000000010 = {isa = PBXBuildFile; fileRef = 51000000000000000000000B;};
+		510000000000000000000011 = {isa = PBXBuildFile; fileRef = 51000000000000000000000C;};
+		510000000000000000000012 = {isa = PBXBuildFile; fileRef = 51000000000000000000000E;};
+		51000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>";};
+		51000000000000000000000C = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
+		51000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+		51000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = ../src; sourceTree = SOURCE_ROOT;};
+		51000000000000000000000F = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Insula.app; sourceTree = BUILT_PRODUCTS_DIR;};
+		510000000000000000000002 = {isa = PBXGroup; children = (51000000000000000000001E, 51000000000000000000000E, 510000000000000000000003); sourceTree = "<group>";};
+		51000000000000000000001E = {isa = PBXGroup; children = (51000000000000000000000B, 51000000000000000000000C, 51000000000000000000000D); path = Insula; sourceTree = "<group>";};
+		510000000000000000000003 = {isa = PBXGroup; children = (51000000000000000000000F); name = Products; sourceTree = "<group>";};
+		510000000000000000000004 = {isa = PBXNativeTarget; buildConfigurationList = 51000000000000000000000A; buildPhases = (510000000000000000000013, 510000000000000000000014); buildRules = (); dependencies = (); name = Insula; productName = Insula; productReference = 51000000000000000000000F; productType = "com.apple.product-type.application";};
+		510000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList = 510000000000000000000009; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 510000000000000000000002; productRefGroup = 510000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (510000000000000000000004);};
+		510000000000000000000013 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (510000000000000000000010); runOnlyForDeploymentPostprocessing = 0;};
+		510000000000000000000014 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (510000000000000000000011, 510000000000000000000012); runOnlyForDeploymentPostprocessing = 0;};
+		510000000000000000000005 = {isa = XCBuildConfiguration; buildSettings = {ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; name = Debug;};
+		510000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = {SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES;}; name = Release;};
+		510000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Insula/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 17.5; PRODUCT_BUNDLE_IDENTIFIER = com.insula.pdf; PRODUCT_NAME = Insula; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";}; name = Debug;};
+		510000000000000000000008 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Insula/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 17.5; PRODUCT_BUNDLE_IDENTIFIER = com.insula.pdf; PRODUCT_NAME = Insula; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";}; name = Release;};
+		510000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (510000000000000000000005, 510000000000000000000006); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		51000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (510000000000000000000007, 510000000000000000000008); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+	};
+	rootObject = 510000000000000000000001;
+}

@@ -1,0 +1,8 @@
+// Runs before anything is drawn: picks light or dark, and explains itself on a phone whose web engine is too old.
+(function () {
+  var c = {}; try { c = JSON.parse(localStorage.getItem('insula') || '{}'); } catch (e) { }
+  var dark = matchMedia('(prefers-color-scheme: dark)'), set = function (v) { document.documentElement.setAttribute('data-theme', v || (dark.matches ? 'dark' : 'light')); };
+  window.insulaTheme = function (v) { c.theme = v; set(v); }; set(c.theme);
+  if (dark.addEventListener) dark.addEventListener('change', function () { set(c.theme); });
+  if (![].at) document.addEventListener('DOMContentLoaded', function () { document.body.innerHTML = '<p style="padding:24px;font:18px sans-serif">Insula PDF needs a newer version of Android System WebView. Please update it in the Play Store, then open the app again.</p>'; });
+})();
