@@ -11,6 +11,7 @@
 - Open a PDF from a web address or an arXiv link
 - Files open at the page where you stopped
 - Full screen reading
+- Phones and tablets: a side handle to drag through long documents, with the page number beside it
 - Drop a picture onto a page to place it there
 - Comments: undo all your changes to marks, or remove all marks at once
 

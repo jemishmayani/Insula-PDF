@@ -71,7 +71,7 @@ function drop(el) { el._task?.cancel(); el._key = null; const c = el.querySelect
 // While nothing else is going on, small pictures of the pages ahead are made too.
 let idle = 0; const ahead = () => { clearTimeout(idle); idle = setTimeout(async () => {
   const d = S.cur, l = [...$('#pages').children]; if (!d || working || q.length || S.live || $('#view').hidden || Date.now() - moved < 500) { if (d) ahead(); return; }
-  const el = l.map((e, i) => [Math.abs(i - d.page), e]).filter(([n, e]) => n < 9 && !e.querySelector('canvas')).sort((a, b) => a[0] - b[0])[0]?.[1]; if (!el) return; const g = geo(el._p), b = [el._p.sid, el._p.idx, g.R, el._p.crop].join(), c = document.createElement('canvas'); c.className = 'pv'; c.width = 200; c.height = Math.max(1, Math.round(200 * g.h / g.w)); c._base = b;
+  const el = l.map((e, i) => [Math.abs(i - d.page), e]).filter(([n, e]) => n < 40 && !e.querySelector('canvas')).sort((a, b) => a[0] - b[0])[0]?.[1]; if (!el) return; const g = geo(el._p), b = [el._p.sid, el._p.idx, g.R, el._p.crop].join(), c = document.createElement('canvas'); c.className = 'pv'; c.width = 200; c.height = Math.max(1, Math.round(200 * g.h / g.w)); c._base = b;
   try { working++; await g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(200 / g.w), annotationMode: 1 }).promise; if (el.isConnected && !el.querySelector('canvas')) el.prepend(c); } catch { return; } finally { working--; pump(); } ahead();
 }, 260); };
 export function layout() {
