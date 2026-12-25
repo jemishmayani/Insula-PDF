@@ -6,7 +6,7 @@ adb logcat -c; adb shell am start -W -n $A; sleep 25; pic home
 adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez guide true; sleep 25; pic pdf
 # The keyboard: open it for a search, close it, and make sure the page fills the screen again.
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
-adb shell input tap $((W*82/100)) $((H*9/100)); sleep 4; pic keyboard; adb shell input keyevent 4; sleep 3; pic after-keyboard
+adb shell input tap $((W*71/100)) $((H*9/100)); sleep 4; pic keyboard; adb shell input keyevent 4; sleep 3; pic after-keyboard
 adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez selftest true; sleep 25; pic selftest
 adb logcat -d > /tmp/log.txt; grep -E "chromium|AndroidRuntime|insula" /tmp/log.txt | tail -60 > tests/out/android.txt
 R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"

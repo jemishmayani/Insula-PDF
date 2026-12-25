@@ -12,14 +12,14 @@ Arrows, lines and shapes have a Customise button for their ends, curve, dashes a
 Click anything you added to change it, move it, comment on it or delete it. Highlights made in Acrobat and most other apps can be changed here too.
 
 ## Edit
-Every tool is listed under All tools.
+Every tool, and Save, is in the sidebar: press All tools, or the three lines on a phone.
 Choose Edit text in the PDF and click a line to retype it. The old words are really removed from the file.
 The round plus button adds text, pictures, tables, QR codes, symbols and signatures.
 Select a part of the page with a box, an oval or a freehand line to move it, copy it, or save it as a picture.
 Choose Edit picture and click a photo to move, resize or delete it.
 
 ## Pages
-Drag pages into a new order. Rotate, delete, split, or insert pages from another file. The Contents tab makes or changes the table of contents.
+Drag pages into a new order. Rotate, delete, split, or insert pages from another file. The button at the top left shows pages, contents and bookmarks.
 `, TWO = `## Fill and sign
 Forms can be filled in straight away. Draw your signature once and place it anywhere.
 A drawn signature is a picture. Sign with a certificate also shows whether anyone changed the file later.

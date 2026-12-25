@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+Save in the sidebar, and side panels that open from the top bar, and smooth movement with a switch to turn it off. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.2.1
 
-Delete for a selected area, and much lighter drawing, selecting and scrolling. See [the release notes](docs/RELEASE_NOTES.md).
+Delete for a selected area, and much lighter drawing, selecting and scrolling. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.2.1).
 
 ## 1.2.0
 

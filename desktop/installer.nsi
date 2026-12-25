@@ -14,10 +14,10 @@ InstallDirRegKey HKCU "Software\InsulaPDF" "Folder"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-VIProductVersion "1.2.1.0"
+VIProductVersion "1.2.2.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} installer"
-VIAddVersionKey "FileVersion" "1.2.1"
+VIAddVersionKey "FileVersion" "1.2.2"
 VIAddVersionKey "LegalCopyright" "Copyright 2026 Dr Jemish Mayani"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -85,7 +85,7 @@ Section
   WriteRegStr HKCU "Software\InsulaPDF\Capabilities\FileAssociations" ".pdf" "InsulaPDF.Document"
   WriteRegStr HKCU "Software\RegisteredApplications" "Insula PDF" "Software\InsulaPDF\Capabilities"
   WriteRegStr HKCU "${UN}" "DisplayName" "${APP}"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.2.1"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.2.2"
   WriteRegStr HKCU "${UN}" "Publisher" "Dr Jemish Mayani"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"
