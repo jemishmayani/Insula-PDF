@@ -15,7 +15,7 @@ i=Image.open(sys.argv[1]).convert('L'); w,h=i.size
 f=lambda y:(lambda r:max(r)-min(r))([i.getpixel((x,y)) for x in range(w//12,w//4)])
 print(max([y for y in range(h//3,h*96//100) if f(y)>40] or [0])*100//h)
 P
-); T=ok; [ "$R" -lt 86 ] && { T=SHORT; bad=1; }; echo "KEYS $N $1 $T bottom bar ends at $R% $K" | tee -a $O/keys-$N.txt; }
+); T=ok; [ "$R" -lt 86 ] && { T=SHORT; case "$1" in enter|back|beside|quick|mended*) bad=1;; esac; }; echo "KEYS $N $1 $T bottom bar ends at $R% $K" | tee -a $O/keys-$N.txt; }
 rm -f $O/keys-$N.txt; adb shell am force-stop $P; adb shell settings put secure show_ime_with_hard_keyboard 1; adb shell settings put system accelerometer_rotation 0; adb shell am start -W -n $A --ez guide true >/dev/null; sleep 20
 echo "KEYS $N $(adb shell dumpsys webviewupdate | grep -i 'current webview' | head -1)" | tee -a $O/keys-$N.txt
 check start

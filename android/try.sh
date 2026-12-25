@@ -25,3 +25,5 @@ row=lambda i,y:[i.getpixel((x,y)) for x in range(0,w,w//40)]
 bad=sum(sum(abs(p-q) for p,q in zip(c,d))>60 for y in (h*90//100,h*93//100) for c,d in zip(row(a,y),row(b,y)))
 print('different points in the bottom bar:',bad); sys.exit(bad>16)
 P
+# The page fills the screen after the keyboard, in many ways, and mends itself when it does not.
+bash android/keys.sh now || exit 1

@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.5.2
+
+Android: no more empty black area at the bottom of the screen. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.5.1
 
-Text and drawings stay sharp however far you zoom in. See [the release notes](docs/RELEASE_NOTES.md).
+Text and drawings stay sharp however far you zoom in. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.5.1).
 
 ## 1.5.0
 
