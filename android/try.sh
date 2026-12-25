@@ -16,7 +16,7 @@ case "$R" in *"words=480/480"*"heads=Chapter 1@"*"Chapter 3@"*) ;; *) echo "::er
 case "$R" in *"cam=true"*"edge=ok:made"*"grab=ok,notpdf,secure"*) ;; *) echo "::error::android: camera, page finding or web address failed: $R"; exit 1;; esac
 # The document scanner: allow the camera, open it, and take a picture of the screen (the virtual phone shows a pretend room).
 adb shell pm grant com.insula.pdf android.permission.CAMERA; adb logcat -c; adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez scan true; for i in $(seq 25); do adb logcat -d | grep -q "CAMERA [0-9]" && break; sleep 2; done; sleep 3; pic scan; adb logcat -d | grep -oE "(CAMERA [0-9]+x[0-9]+|camera [A-Za-z].*)" | tail -3
-adb logcat -d | grep -qE "CAMERA [1-9][0-9]*x[1-9]" || { echo "::error::android: the document scanner got no camera picture"; exit 1; }
+adb logcat -d | grep -qE "CAMERA [1-9][0-9]*x[1-9]" || { echo "::error::android: the document scanner got no camera picture: $(adb logcat -d | grep -E "camera |cr_VideoCapture|CameraService|CameraDevice|cr_.*[Cc]amera" | tail -12 | cut -c1-170 | tr "\n" "|") cameras: $(adb shell dumpsys media.camera | grep -m1 "Number of camera devices")"; exit 1; }
 /usr/bin/python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
 import subprocess,sys
 from PIL import Image
