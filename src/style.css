@@ -145,3 +145,4 @@ dialog.set{width:100vw;max-width:none;height:100%;max-height:none;border-radius:
 #props:not(.abar):not([hidden]){flex-wrap:wrap;justify-content:center;gap:6px 8px;height:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{@page{margin:0}html,body{height:auto;overflow:visible;background:#fff;display:block;padding:0}body>*{display:none!important}#printArea{display:block!important}#printArea img{display:block;width:100%;max-height:100vh;object-fit:contain;break-after:page}}
+dialog.swt[open]{overflow:hidden;display:flex}.swt>form{display:flex;flex-direction:column;flex:1;min-width:0;max-height:min(88vh,760px)}.swt .db{flex:1;min-height:0;max-height:none;overflow-y:auto}
