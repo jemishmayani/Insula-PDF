@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.5.1
+
+Text and drawings stay sharp however far you zoom in. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.5.0
 
-Thickness and style for underlines, strikethrough and wavy underlines, formatting for single words, 26 fonts that travel with the PDF, and a full set of text styles. See [the release notes](docs/RELEASE_NOTES.md).
+Thickness and style for underlines, strikethrough and wavy underlines, formatting for single words, 26 fonts that travel with the PDF, and a full set of text styles. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.5.0).
 
 ## 1.4.0
 

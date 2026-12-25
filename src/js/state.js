@@ -73,7 +73,7 @@ let q = [], working = 0; const queue = el => { if (!q.includes(el)) q.push(el); 
 async function pump() { while (working < (small ? 1 : 2) && q.length) { const mid = $('#view').scrollTop + innerHeight / 3; q.sort((a, b) => Math.abs(a.offsetTop - mid) - Math.abs(b.offsetTop - mid)); const el = q.shift(); if (!el.isConnected || !el._near) continue; if (Date.now() - moved < 110 && (el.offsetTop > $('#view').scrollTop + innerHeight || el.offsetTop + el.offsetHeight < $('#view').scrollTop)) { q.unshift(el); clearTimeout(pump.t); pump.t = setTimeout(pump, 120); return; } working++; render(el).catch(e => { if (e?.name !== 'RenderingCancelledException') console.error(e); }).finally(() => { working--; pump(); }); } }
 // A page that scrolls away leaves a small picture of itself, so coming back never shows a blank sheet.
 const tiny = (el, c) => { if (el.querySelector('.pv')) return; const v = document.createElement('canvas'); v.className = 'pv'; v.width = 200; v.height = Math.max(1, Math.round(200 * c.height / c.width)); v.getContext('2d', { alpha: false }).drawImage(c, 0, 0, v.width, v.height); v._base = el._base; el.prepend(v); };
-function drop(el) { el._task?.cancel(); el._key = null; const c = el.querySelector('canvas:not(.pv)'); if (c?.width && el.isConnected) tiny(el, c); el.querySelectorAll('canvas:not(.pv),.tlw,.flds').forEach(n => { if (n.tagName === 'CANVAS') n.width = n.height = 0; n.remove(); }); }
+function drop(el) { dull(el); el._task?.cancel(); el._key = null; const c = el.querySelector('canvas:not(.pv)'); if (c?.width && el.isConnected) tiny(el, c); el.querySelectorAll('canvas:not(.pv),.tlw,.flds').forEach(n => { if (n.tagName === 'CANVAS') n.width = n.height = 0; n.remove(); }); }
 // While nothing else is going on, small pictures of the pages ahead are made too.
 let idle = 0; const ahead = () => { clearTimeout(idle); idle = setTimeout(async () => {
   const d = S.cur, l = [...$('#pages').children]; if (!d || working || q.length || S.live || $('#view').hidden || Date.now() - moved < 500) { if (d) ahead(); return; }
@@ -87,10 +87,26 @@ export function layout() {
   for (const e of box.children) if (!els.includes(e)) { io.unobserve(e); drop(e); } const same = box.children.length === els.length && els.every((e, i) => box.children[i] === e); if (!same) box.replaceChildren(...els); for (const e of els) { io.observe(e); if (e._near) queue(e); } drawAll(); bus.chrome?.();
 }
 
+// Close up, a whole page would be far too large a picture (hundreds of megapixels). So the page picture stops growing at a limit,
+// and the part that is on the screen is drawn once more on top of it, as sharp as the screen can show.
+const LIMIT = small ? 9e6 : 24e6, dots = () => Math.max(1, devicePixelRatio || 1), over = g => g.w * g.h * (Z() * dots()) ** 2 > LIMIT;
+let ht = 0, hrun = 0; const dull = el => { const h = el.querySelector(':scope>.hd'); el._ht?.cancel(); el._ht = null; if (h) { h.firstChild.width = h.firstChild.height = 0; h.remove(); } }, sharpen = (ms = 130) => { clearTimeout(ht); ht = setTimeout(sharp, ms); };
+async function sharp() {
+  const d = S.cur, view = $('#view'); if (!d || view.hidden) return; if (document.body.classList.contains('pinching')) { sharpen(300); return; } const run = ++hrun, z = Z(), r = dots(), v = view.getBoundingClientRect();
+  for (const el of [...$('#pages').children]) {
+    const old = el.querySelector(':scope>.hd'), p = el._p; if (!old && !el._near) continue; const g = geo(p); if (!over(g) || !el._near) { dull(el); continue; }
+    const b = el.getBoundingClientRect(), W = g.w * z, H = g.h * z, x0 = Math.max(0, v.left - b.left), y0 = Math.max(0, v.top - b.top), x1 = Math.min(W, v.right - b.left), y1 = Math.min(H, v.bottom - b.top); if (x1 - x0 < 2 || y1 - y0 < 2) { dull(el); continue; }
+    const key = [p.sid, p.idx, g.R, p.crop, z.toFixed(4), r].join(); if (old?._key === key && old._at[0] <= x0 + 1 && old._at[1] <= y0 + 1 && old._at[2] >= x1 - 1 && old._at[3] >= y1 - 1) continue;
+    let m = .4; while (m > 0 && (x1 - x0) * (1 + 2 * m) * (y1 - y0) * (1 + 2 * m) * r * r > LIMIT) m -= .1; m = Math.max(0, m); const mx = (x1 - x0) * m, my = (y1 - y0) * m, snap = q => Math.floor(q * r) / r, X = snap(Math.max(0, x0 - mx)), Y = snap(Math.max(0, y0 - my)), w = Math.min(W, x1 + mx) - X, h = Math.min(H, y1 + my) - Y; // a little more than the screen, for the next small movement
+    el._ht?.cancel(); const c = document.createElement('canvas'); c.width = Math.ceil(w * r); c.height = Math.ceil(h * r); const s = z * r, t = el._ht = g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.pg.getViewport({ scale: s, rotation: g.R, offsetX: -g.x * s - X * r, offsetY: -g.y * s - Y * r }), annotationMode: 2 });
+    try { await t.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') console.warn('close-up', e); if (run !== hrun) return; continue; } if (run !== hrun) { c.width = c.height = 0; return; } if (el._ht !== t || d !== S.cur || el._p !== p || Math.abs(Z() - z) > 1e-6) { c.width = c.height = 0; continue; }
+    const n = document.createElement('div'); n.className = 'hd'; n._key = key; n._at = [X, Y, X + w, Y + h]; n._new = performance.now(); n.style.cssText = `left:${X / W * 100}%;top:${Y / H * 100}%;width:${c.width / r / W * 100}%;height:${c.height / r / H * 100}%`; n.append(c); const base = el.querySelector(':scope>canvas:not(.pv)') || el.querySelector(':scope>canvas'); if (old) { old.firstChild.width = old.firstChild.height = 0; old.remove(); } base ? base.after(n) : el.prepend(n);
+  }
+}
+new ResizeObserver(() => sharpen()).observe($('#view'));
 async function render(el) {
-  const p = el._p, d = S.cur, g = geo(p), z = Z(), key = [p.sid, p.idx, g.R, p.crop, z.toFixed(4), devicePixelRatio].join(); if (el._key === key) return; const base = [p.sid, p.idx, g.R, p.crop].join(), swap = el._base !== base; el._key = key; el._base = base; { const v = el.querySelector('.pv'); if (v && v._base !== base) v.remove(); }
-  let r = Math.max(1, devicePixelRatio || 1); const cap = small ? 9e6 : 24e6; if (g.w * g.h * z * z * r * r > cap) r = Math.sqrt(cap / (g.w * g.h * z * z));
-  el._task?.cancel(); const c = document.createElement('canvas'); c.width = Math.ceil(g.w * z * r); c.height = Math.ceil(g.h * z * r); const task = el._task = g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(z * r), annotationMode: 2 });
+  const p = el._p, d = S.cur, g = geo(p), z = Z(), full = over(g), r = full ? Math.sqrt(LIMIT / (g.w * g.h)) / z : dots(), key = [p.sid, p.idx, g.R, p.crop, (z * r).toFixed(4)].join(); if (full) sharpen(); else dull(el); if (el._key === key) return; const base = [p.sid, p.idx, g.R, p.crop].join(), swap = el._base !== base; el._key = key; el._base = base; { const v = el.querySelector('.pv'); if (v && v._base !== base) v.remove(); } if (swap) dull(el);
+  el._task?.cancel(); const c = document.createElement('canvas'); c.width = Math.ceil(g.w * z * r); c.height = Math.ceil(g.h * z * r); if (full) { c.style.width = c.width / (g.w * z * r) * 100 + '%'; c.style.height = c.height / (g.h * z * r) * 100 + '%'; } const task = el._task = g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(z * r), annotationMode: 2 });
   try { await task.promise; } catch (e) { if (el._key === key) el._key = null; throw e; } if (el._key !== key || d !== S.cur) return;
   el.querySelector('canvas:not(.pv)')?.remove(); el.prepend(c); { const v = el.querySelector('.pv'); if (v) el.prepend(v); } ahead(); await calm(); if (el._key !== key) return; if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el, true); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
 }
@@ -157,7 +173,7 @@ export function reveal(page, pt) { const i = S.cur.st.pages.findIndex(p => p.id 
 // Scrolling only does light work, at most once per frame. Heavy work waits until the page is still.
 let moved = 0, sf = 0; const calm = async () => { while (Date.now() - moved < 110) await new Promise(r => setTimeout(r, 60)); };
 $('#view').addEventListener('scroll', () => { moved = Date.now(); if (!sf) sf = requestAnimationFrame(() => { sf = 0; scrolled(); }); }, { passive: true });
-function scrolled() { const d = S.cur; if (!d || S.single) return; const v = $('#view'), m = v.scrollTop + v.clientHeight * .4, l = $('#pages').children; let a = 0, z = l.length - 1; while (a < z) { const h = (a + z + 1) >> 1; l[h].offsetTop <= m ? a = h : z = h - 1; } const k = a; if (k !== d.page) { d.page = k; bus.pageNo(); bus.thumbMark?.(); } d.scroll = v.scrollTop; bus.scrolled?.(); if (!$('#props').hidden) bus.placeProps?.(); }
+function scrolled() { sharpen(); const d = S.cur; if (!d || S.single) return; const v = $('#view'), m = v.scrollTop + v.clientHeight * .4, l = $('#pages').children; let a = 0, z = l.length - 1; while (a < z) { const h = (a + z + 1) >> 1; l[h].offsetTop <= m ? a = h : z = h - 1; } const k = a; if (k !== d.page) { d.page = k; bus.pageNo(); bus.thumbMark?.(); } d.scroll = v.scrollTop; bus.scrolled?.(); if (!$('#props').hidden) bus.placeProps?.(); }
 
 /* crash recovery and recents (kept on this device only) */
 const db = new Promise((r, j) => { const o = indexedDB.open('insula', 1); o.onupgradeneeded = () => { o.result.createObjectStore('docs', { keyPath: 'id' }); o.result.createObjectStore('src'); }; o.onsuccess = () => r(o.result); o.onerror = () => j(o.error); }); db.catch(() => { });
