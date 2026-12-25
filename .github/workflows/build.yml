@@ -78,7 +78,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run libs
       - run: npm run scan-mac && node tests/scanner.mjs
-      - run: npx electron-builder --mac --publish never
+      - name: Package # making the disk image sometimes hangs on these machines, so give up after ten minutes and try again
+        run: for i in 1 2 3; do perl -e 'alarm 600; exec @ARGV' npx electron-builder --mac --publish never && exit 0; echo "try $i did not finish"; pkill -f hdiutil || true; rm -rf dist; done; exit 1
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - run: for a in dist/mac dist/mac-arm64; do codesign --verify --deep --strict "$a/Insula PDF.app"; done
       - run: node tests/desktop.mjs "dist/mac/Insula PDF.app/Contents/MacOS/Insula PDF"
