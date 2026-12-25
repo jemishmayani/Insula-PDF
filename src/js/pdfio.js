@@ -1,5 +1,6 @@
 // Reading and writing PDF files: true text removal, annotations, forms, redaction, OCR text, encryption.
 import * as L from '../lib/pdf-lib.js';
+import { FACE, fileOf } from './faces.js';
 import { shapes, shapeBounds, corners, boxPt, mul, ap, inPoly, quadPoly, rgb, hex, dstr, cssFont, measureLabel, boundsOf, measure, uid, ends } from './core.js';
 import GLYPHLESS from './glyphless.js';
 const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFString, PDFHexString, PDFRef, PDFRawStream, PDFStream, decodePDFRawStream, StandardFonts, degrees } = L;
@@ -133,8 +134,12 @@ export function gc(pdf) {
 }
 
 /* ---------- painting ---------- */
+// The font library's subset has a method called encode that means something else than the PDF library thinks. Hiding it makes the two agree.
+let kit0; const fontkit = async () => { if (kit0) return kit0; const K = (await import('../lib/fontkit.js')).default; return kit0 = { create(b, n) { const f = K.create(b, n), make = f.createSubset.bind(f); f.createSubset = () => { const s = make(); return { includeGlyph: g => s.includeGlyph(g), encodeStream: () => s.encodeStream() }; }; return f; } }; };
 class Env {
   constructor(pdf, imgs) { this.pdf = pdf; this.ctx = pdf.context; this.imgs = imgs; this.fonts = {}; this.im = {}; this.gsc = {}; }
+  // A font from the list is stored in the file with only the letters that are used. The three standard ones are in every PDF reader already.
+  async own(s) { const f = fileOf(s); if (!f) return null; let F = this.fonts[f.file]; if (F === undefined) { try { if (!this.kit) { this.kit = await fontkit(); this.pdf.registerFontkit(this.kit); } const b = new Uint8Array(await (await fetch(new URL(`../lib/fonts/${f.file}`, import.meta.url))).arrayBuffer()); F = await this.pdf.embedFont(b, { subset: true, features: { liga: false, clig: false, dlig: false, calt: false } }); F._has = new Set(F.getCharacterSet()); } catch (e) { console.warn('font', f.file, e); F = null; } this.fonts[f.file] = F; } return F && [...s.str].every(c => F._has.has(c.codePointAt(0))) ? { F, ...f } : null; }
   async font(s) { const f = s.font || 'sans', b = s.bold, i = s.italic, k = f === 'serif' ? (b ? i ? 'TimesRomanBoldItalic' : 'TimesRomanBold' : i ? 'TimesRomanItalic' : 'TimesRoman') : (f === 'mono' ? 'Courier' : 'Helvetica') + (b ? i ? 'BoldOblique' : 'Bold' : i ? 'Oblique' : ''); return this.fonts[k] ||= await this.pdf.embedFont(StandardFonts[k]); }
   async image(id, url) { if (!this.im[id]) { const u = url || this.imgs[id], b = dataBytes(u); this.im[id] = /^data:image\/png/.test(u) ? await this.pdf.embedPng(b) : await this.pdf.embedJpg(b); } return this.im[id]; }
   gs(op, mult) { const k = op + (mult ? 'm' : ''); return this.gsc[k] ||= this.ctx.register(this.ctx.obj({ Type: 'ExtGState', ca: op, CA: op, BM: mult ? 'Multiply' : 'Normal', AIS: false })); }
@@ -150,9 +155,12 @@ async function paint(env, list) {
       o += s.d.map(c => c.slice(1).map(n2).join(' ') + ({ M: ' m', L: ' l', C: ' c', Z: 'h' }[c[0]])).join(' ') + (s.fill && s.stroke ? ' B' : s.fill ? ' f' : ' S');
     } else if (s.k === 'text') {
       const t = s.rot * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
-      if (isWin(s.str)) { const F = await env.font(s); res.Font[f] = F.ref; o += `BT /${f} ${n2(s.size)} Tf ${col(s.color)} ${n2(c)} ${n2(n)} ${n2(-n)} ${n2(c)} ${n2(s.x)} ${n2(s.y)} Tm ${F.encodeText(s.str)} Tj ET`; }
+      const own = await env.own(s), F = own?.F || (isWin(s.str) && await env.font(FACE[s.font]?.file ? { ...s, font: FACE[s.font].group === 'With serifs' ? 'serif' : FACE[s.font].group === 'Typewriter' ? 'mono' : 'sans' } : s));
+      if (F) {
+        const k = own?.slant ? .23 : 0, sp = s.ls || 0, m = [...s.str].length, real = own ? F.widthOfTextAtSize(s.str, s.size) : [...s.str].reduce((w, c) => w + F.widthOfTextAtSize(c, s.size), 0), z = real > 0 ? Math.min(120, Math.max(80, (s.w - sp * m) / real * 100)) : 100, bw = own?.bold ? s.size * .035 : 0, lw = (s.ow || 0) + bw; res.Font[f] = F.ref; // Tz brings the width to exactly what the screen showed
+        o += `BT /${f} ${n2(s.size)} Tf ${col(s.color)} ${Math.abs(z - 100) > .02 ? n2(z) + ' Tz ' : ''}${sp ? n2(sp / z * 100) + ' Tc ' : ''}${lw ? `${col(s.ow ? s.ol : s.color, 1)} ${n2(lw)} w 1 J 1 j 2 Tr ` : ''}${n2(c)} ${n2(n)} ${n2(c * k - n)} ${n2(n * k + c)} ${n2(s.x)} ${n2(s.y)} Tm ${F.encodeText(s.str)} Tj ET`; }
       else { // other scripts: draw with the device's own fonts, with searchable text underneath
-        const q = 4, cv = document.createElement('canvas'), W = s.w + s.size * .4, H = s.size * 1.7, scale = Math.max(q, 40 / s.size); cv.width = Math.ceil(W * scale); cv.height = Math.ceil(H * scale); const C = cv.getContext('2d'); C.scale(scale, scale); C.font = cssFont(s, s.size); C.fillStyle = s.color; C.fillText(s.str, s.size * .2, s.size * 1.2);
+        const q = 4, cv = document.createElement('canvas'), W = s.w + s.size * .4, H = s.size * 1.7, scale = Math.max(q, 40 / s.size); cv.width = Math.ceil(W * scale); cv.height = Math.ceil(H * scale); const C = cv.getContext('2d'); C.scale(scale, scale); C.font = cssFont(s, s.size); C.fillStyle = s.color; if (s.ls && 'letterSpacing' in C) C.letterSpacing = s.ls + 'px'; C.fillText(s.str, s.size * .2, s.size * 1.2); if (s.ow) { C.strokeStyle = s.ol; C.lineWidth = s.ow; C.lineJoin = 'round'; C.strokeText(s.str, s.size * .2, s.size * 1.2); }
         const id = 't' + uid(); res.XObject[x] = (await env.image(id, cv.toDataURL('image/png'))).ref; const l = [-s.size * .2, -s.size * .5];
         o += `q ${n2(c * W)} ${n2(n * W)} ${n2(-n * H)} ${n2(c * H)} ${n2(s.x + l[0] * c - l[1] * n)} ${n2(s.y + l[0] * n + l[1] * c)} cm /${x} Do Q `; res.Font[f] = env.hidden(); o += hiddenOps(f, [{ str: s.str, x: s.x, y: s.y, w: s.w, size: s.size, rot: s.rot }]);
       }
@@ -197,7 +205,7 @@ async function writeAnnot(env, page, a, imgs) {
   const note = a.type === 'text' || a.type === 'callout' ? a.text : a.note || (a.type === 'measure' ? measureLabel(a) : ''), keep = { ...a }; delete keep.page; if (a.img && imgs[a.img] && imgs[a.img].length < 2e6) keep.data = imgs[a.img];
   const d = { Type: 'Annot', Subtype: sub, Rect: B, F: 4, NM: PDFString.of(a.id), T: uni(a.author || ''), Contents: uni(note), M: pdfDate(a.modified), CreationDate: pdfDate(a.created), C: rgb(a.color).map(n2), CA: a.opacity ?? 1, AP: { N: form }, [KEY]: uni(JSON.stringify({ a: keep, B, note })), P: page.ref };
   if (a.quads) d.QuadPoints = a.quads.flat().map(n2); if (a.fill && !['text', 'callout'].includes(a.type)) d.IC = rgb(a.fill).map(n2);
-  if (a.width) d.BS = { W: a.width, S: a.dash ? 'D' : 'S' };
+  if (a.width && !(a.quads && a.type === 'hl')) d.BS = { W: a.width, S: a.dash ? 'D' : 'S' };
   if (a.paths) d.InkList = a.paths.map(p => p.flatMap(q => [n2(q[0]), n2(q[1])]));
   if (sub === 'Line') { d.L = [...a.pts[0].slice(0, 2), ...a.pts[1].slice(0, 2)].map(n2); d.LE = (a.type === 'measure' ? ['none', 'none'] : ends(a)).map(e => ({ sharp: 'ClosedArrow', solid: 'ClosedArrow', open: 'OpenArrow', dot: 'Circle', square: 'Square', diamond: 'Diamond', bar: 'Butt' }[e] || 'None')); }
   if (sub === 'Polygon' || sub === 'PolyLine') d.Vertices = (a.pts || corners(a)).flatMap(p => [n2(p[0]), n2(p[1])]);
@@ -238,7 +246,7 @@ const date = d => { const m = /D:(\d{4})(\d\d)?(\d\d)?(\d\d)?(\d\d)?(\d\d)?/.exe
 function foreign(d, sub, note, R) {
   const color = colour(nums(d, 'C')) || '#e5261f', fill = colour(nums(d, 'IC')), op = d.lookup(N('CA'))?.asNumber?.() ?? 1, bs = d.lookupMaybe(N('BS'), PDFDict), bd = nums(d, 'Border'), width = bs?.lookup(N('W'))?.asNumber?.() ?? bd?.[2] ?? 1, dash = String(bs?.lookup(N('S'))) === '/D', base = { color, opacity: op, note, width, dash };
   const mk = { '/Highlight': 'hl', '/Underline': 'ul', '/StrikeOut': 'so', '/Squiggly': 'sq' }[sub];
-  if (mk) { const q = nums(d, 'QuadPoints'); if (!q || q.length < 8) return null; const quads = []; for (let i = 0; i + 7 < q.length; i += 8) quads.push(q.slice(i, i + 8)); return { ...base, type: mk, quads }; }
+  if (mk) { const q = nums(d, 'QuadPoints'); if (!q || q.length < 8) return null; const quads = []; for (let i = 0; i + 7 < q.length; i += 8) quads.push(q.slice(i, i + 8)); const { width: _w, dash: _d, ...look } = base; return { ...look, ...(mk !== 'hl' && bs?.lookup(N('W')) && width > 0 ? { width, dash } : {}), type: mk, quads }; }
   if (sub === '/Ink') { const l = d.lookupMaybe(N('InkList'), PDFArray); if (!l) return null; const paths = l.asArray().map((_, i) => { const p = l.lookup(i, PDFArray), o = []; for (let k = 0; k + 1 < p.size(); k += 2) o.push([p.lookup(k).asNumber(), p.lookup(k + 1).asNumber()]); return o; }); return { ...base, type: 'ink', paths }; }
   const i = width / 2; if (sub === '/Square' || sub === '/Circle') { if (d.lookup(N('BE'))) return null; return { ...base, type: sub === '/Square' ? 'rect' : 'ellipse', fill, x: R[0] + i, y: R[1] + i, w: R[2] - R[0] - width, h: R[3] - R[1] - width }; }
   if (d.lookup(N('Measure')) || d.lookup(N('BE'))) return null;

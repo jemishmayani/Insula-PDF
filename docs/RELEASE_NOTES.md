@@ -1,35 +1,23 @@
-**Marking text**
+**Underline, strikethrough and wavy underline**
 
-- A new highlight, underline, strikethrough or wavy underline now waits: you see it, pull its two ends, change its colour, and tap anywhere else to keep it. A magnifier shows the words under your finger, and marks stop at whole words
-- A clearer icon for the wavy underline
+- Choose the thickness, with a slider, a box to type in, or one tap
+- Solid, double, dashed or dotted lines; for the wavy underline, the height and length of the waves, and one or two lines
+- Move the line closer to the words or further away, and choose any colour and strength
+- Works before you mark, while a mark waits, and later on marks you already made
 
-**Scanning**
+**Text**
 
-- Phones and tablets: a built-in document scanner. It finds the page, can take the photo by itself when you hold still, straightens it and takes out shadows. Crop, looks (including X-ray films) and light can be changed for each page
-- Computers: scan from USB and network scanners, from the glass or the feeder
+- Format single words: select them while typing, then choose bold, italic, underline, strikethrough, font, size, colour, raised or lowered letters, or a colour behind them. Ctrl+B, Ctrl+I and Ctrl+U work too
+- 26 fonts, shown in their own look in the list. They are stored in the PDF, so the text looks the same on every device
+- More styles: kinds of underline and strikethrough with their own thickness and colour, space between lines, letters and paragraphs, text along both sides, bullets and numbering, capital letters, outline and shadow
+- The box around the text: fill, frame, frame thickness and pattern, round corners, inner margin, and text at the top, middle or bottom
+- Ready-made looks such as Heading and Sticky note, and you can save your own
+- When you change a line that is already in a PDF, Insula keeps its font if it is one of the fonts in the list. Calibri and Cambria are replaced by their free twins of the same width
 
-**Photos to PDF**
+**Fixed**
 
-- Put the pages in order, turn and crop them, choose the page size, margins and quality, then make the PDF
+- Camera under Add to the page opens the built-in scanner
 
-**Saving, sharing and printing**
-
-- Changes are saved into the open file by themselves. Restore the original takes you back until you close it. The Save button is gone from the top bar; Save stays in the menu
-- Share, print or save a copy with annotations, without them, or fixed onto the page, and choose the pages
-
-**Finding your way**
-
-- New home page: recent files in one row to swipe through, and tools in small groups with new icons
-- Contents: buttons at the top, chapters fold, and any PDF can get contents
-- Annotations and comments are now two separate lists, with search and filters
-- The side handle also works in pages, contents, bookmarks and the lists
-- A box to type the number beside every slider, and new choice lists everywhere
-- Many files at once is redone, with previews, progress, and merging, turning and unlocking added
-
-**Removed**
-
-- Ask Claude. Any key that was stored for it is deleted
-
-Not yet tested on real scanners: please report the model if yours does not work. A scanner that has only a TWAIN driver is not supported. On Android and iPhone, changes save by themselves only for files opened from inside the app or from an app that allows it.
+New in 1.4: the document scanner, paper scanners, marks that wait for you, saving by itself and a new home page. See the [1.4.0 notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.4.0).
 
 The installers are not signed with a paid certificate, so Windows and macOS show a warning the first time. The readme explains how to open them. To update, install over the old version: your settings and recent files stay.

@@ -22,7 +22,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 ## What it does
 
 - **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), from your device or a web address, opening where you stopped, full screen, tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
-- **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too. One list shows every annotation, another only the comments. Changes are saved by themselves
+- **Mark up:** highlight, underline, strikethrough and wavy underline with your choice of thickness and pattern, notes with replies, text and callouts with 26 fonts and full formatting down to single words, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too. One list shows every annotation, another only the comments. Changes are saved by themselves
 - **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy, delete or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
 - **Contents:** make or change the table of contents of any PDF by hand, or let Insula find the headings; chapters fold
 - **Pages:** reorder, rotate, delete, duplicate, extract, split, merge, insert, and remove blank pages
@@ -48,7 +48,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - Editing a digitally signed PDF breaks its signature, as in any editor. Insula warns you first.
 - Signature checks do not look online for cancelled certificates, and the signing time comes from the signer's own clock.
 - USB signing tokens work on Windows only.
-- Changed text is set in the closest standard font, not always the original one.
+- Changed text keeps its font if Insula has it, or a twin of the same width for Calibri and Cambria. Otherwise it is set in the closest one.
 - Redacted pages become pictures with searchable text for the words that remain.
 - Word export keeps the text and headings, not the full layout.
 - Books are laid out as pages when they open, so you can mark them up and save them as PDF. Changing the text size lays the book out again and removes the marks. Books with copy protection (DRM), and CBR and DjVu files, cannot be opened.

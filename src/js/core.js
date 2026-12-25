@@ -14,31 +14,49 @@ export const inPoly = (p, q) => { let r = false; for (let i = 0, j = q.length - 
 export const quadPoly = q => [[q[0], q[1]], [q[2], q[3]], [q[6], q[7]], [q[4], q[5]]];
 export const boundsOf = pts => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of pts) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; } return [a, b, c, d]; };
 
-export const FONTS = { sans: "'Arimo','Liberation Sans',Arial,sans-serif", serif: "'Tinos','Times New Roman',serif", mono: "'Cousine','Courier New',monospace" };
-export const cssFont = (a, size) => `${a.italic ? 'italic ' : ''}${a.bold ? '700 ' : '400 '}${size}px ${FONTS[a.font || 'sans']}`;
-const mctx = document.createElement('canvas').getContext('2d');
-export const measure = (s, a, size) => { mctx.font = cssFont(a, 100); return mctx.measureText(s).width * size / 100; };
+import { FACE, FACES, FONTS, fileOf } from './faces.js'; export { FONTS };
+export const cssFont = (a, size) => `${a.italic ? 'italic ' : ''}${a.bold ? '700 ' : '400 '}${size}px ${FONTS[a.font] || FONTS.sans}`;
+const mctx = document.createElement('canvas').getContext('2d'); let widths = new Map();
+export const measure = (s, a, size) => { const k = `${a.font || ''}|${a.bold ? 1 : 0}${a.italic ? 1 : 0}|${s}`; let w = widths.get(k); if (w === undefined) { mctx.font = cssFont(a, 100); w = mctx.measureText(s).width / 100; if (widths.size > 9000) widths = new Map(); widths.set(k, w); } return w * size + (a.ls || 0) * [...s].length; };
+// Fonts load the first time they are needed. Until then widths would be wrong, so whoever draws waits for this.
+const have = new Set(['sans', 'serif', 'mono']); export const lacks = l => [...new Set(l.flatMap(a => [a.font, ...(a.runs || []).map(r => r.s.font)]).filter(f => f && FACE[f] && !have.has(f)))];
+export const loadFonts = async ids => { await Promise.all(ids.flatMap(id => ['', '700 ', 'italic ', 'italic 700 '].map(v => document.fonts.load(`${v}20px '${FACE[id].family}'`).catch(() => { })))); ids.forEach(i => have.add(i)); widths = new Map(); ups.clear(); };
 
-export function wrap(a) {
-  const pad = a.pad ?? 3, W = a.w - pad * 2, out = [];
-  for (const para of String(a.text || '').split('\n')) {
-    if (a.auto || measure(para, a, a.size) <= W) { out.push(para); continue; }
-    let line = '';
-    for (let w of para.split(/(?<=\s)/)) {
-      if (measure((line + w).trimEnd(), a, a.size) <= W) { line += w; continue; }
-      if (line) out.push(line.trimEnd());
-      while (measure(w.trimEnd(), a, a.size) > W && w.length > 1) { let n = w.length - 1; while (n > 1 && measure(w.slice(0, n), a, a.size) > W) n--; out.push(w.slice(0, n)); w = w.slice(n); }
-      line = w;
-    }
-    out.push(line.trimEnd());
-  }
-  return out;
-}
 export const LH = 1.2;
+/* Words inside one box can differ. a.runs = [{i, j, s}] says that the letters from i to j have the extra style s. */
+export const CHAR = ['font', 'size', 'bold', 'italic', 'u', 'st', 'color', 'bg', 'va'], same = (x, y) => JSON.stringify(x || null) === JSON.stringify(y || null);
+const spread = a => { const l = Array(a.text.length).fill(null); for (const r of a.runs || []) for (let k = Math.max(0, r.i); k < Math.min(l.length, r.j); k++) l[k] = r.s; return l; }, pack = l => { const o = []; l.forEach((s, k) => { if (!s || !Object.keys(s).length) return; const p = o.at(-1); p && p.j === k && same(p.s, s) ? p.j++ : o.push({ i: k, j: k + 1, s }); }); return o.length ? o : undefined; };
+export function setRun(a, i, j, k) { // styles the letters i to j; the whole text at once becomes the style of the box
+  const own = Object.fromEntries(Object.entries(k).filter(([n]) => CHAR.includes(n))), box = Object.fromEntries(Object.entries(k).filter(([n]) => !CHAR.includes(n))), l = spread(a), all = i >= j || (i <= 0 && j >= a.text.length), b = { ...a, ...box, ...(all ? own : {}) };
+  for (let n = all ? 0 : i; n < (all ? l.length : j); n++) { const s = { ...l[n] }; for (const [q, v] of Object.entries(own)) if (all || (v || false) === (a[q] || false)) delete s[q]; else s[q] = v; l[n] = s; } b.runs = pack(l); return b;
+}
+export function setText(a, text) { // new words, old styles: whatever stands before and after the change keeps its look
+  const o = a.text || '', l = spread(a); let p = 0, q = 0; while (p < o.length && p < text.length && o[p] === text[p]) p++; while (q < o.length - p && q < text.length - p && o[o.length - 1 - q] === text[text.length - 1 - q]) q++; const mid = l[p] ?? null; return { ...a, text, runs: a.runs ? pack([...l.slice(0, p), ...Array(text.length - p - q).fill(mid), ...l.slice(l.length - q)].slice(0, text.length)) : undefined };
+}
+export const segs = (a, i = 0, j = a.text.length) => { if (!a.runs?.length) return i < j ? [{ i, j, s: null }] : []; const o = []; let k = i; for (const r of a.runs) { const x = Math.max(r.i, k), y = Math.min(r.j, j); if (y <= x) continue; if (x > k) o.push({ i: k, j: x, s: null }); o.push({ i: x, j: y, s: r.s }); k = y; } if (k < j) o.push({ i: k, j, s: null }); return o; };
+const SMALL = .64, sized = (a, s) => { const t = s ? { ...a, ...s } : a; return t.va ? { ...t, size: t.size * SMALL } : t; }, ups = new Map();
+// Where the letters stand in a line one and a fifth high. The three standard fonts keep the value they always had.
+const up = f => { if (!f || !FACE[f]?.file) return .92; let v = ups.get(f); if (v === undefined) { mctx.font = cssFont({ font: f }, 100); const m = mctx.measureText('x'); v = .6 + ((m.fontBoundingBoxAscent ?? 90) - (m.fontBoundingBoxDescent ?? 22)) / 200; ups.set(f, v); } return v; };
+const roman = n => [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+export const LISTS = { dot: () => '•', dash: () => '–', square: () => '▪', arrow: () => '→', tick: () => '✓', num: n => n + '.', paren: n => n + ')', abc: n => String.fromCharCode(96 + (n - 1) % 26 + 1) + '.', roman: n => roman(n) + '.' };
+export function layout(a) {
+  const text = String(a.text || ''), pad = a.pad ?? 3, lh = a.lh || LH, mark = LISTS[a.list], paras = text.split('\n'), width = (i, j) => segs(a, i, j).reduce((w, g) => { const t = sized(a, g.s); return w + measure(text.slice(g.i, g.j), t, t.size); }, 0), full = paras.filter(p => p.trim()).length;
+  const ind = mark ? Math.max(...Array.from({ length: Math.max(1, full) }, (_, i) => measure(mark(i + 1), { ...a, ls: 0 }, a.size))) + a.size * .55 : 0, W = a.w - pad * 2 - ind, out = []; let at = 0, no = 0, y = 0;
+  paras.forEach((p, n) => {
+    const from = at, end = at + p.length, cuts = []; at = end + 1; const trim = (i, j) => { while (j > i && /\s/.test(text[j - 1])) j--; return j; };
+    if (a.auto || width(from, end) <= W) cuts.push([from, end]); else { let i = from, k = from; for (const w of p.split(/(?<=\s)/)) { if (width(i, trim(i, k + w.length)) > W) { if (k > i) { cuts.push([i, trim(i, k)]); i = k; } while (width(i, trim(i, k + w.length)) > W && k + w.length - i > 1) { let m = k + w.length - 1; while (m > i + 1 && width(i, m) > W) m--; cuts.push([i, m]); i = m; } } k += w.length; } cuts.push([i, trim(i, end)]); }
+    cuts.forEach(([i, j], c) => {
+      const g = segs(a, i, j), st = g.length ? g.map(x => ({ ...a, ...x.s })) : [{ ...a, ...segs(a, Math.max(0, i - 1), i)[0]?.s }], big = Math.max(...st.map(t => t.size)), h = big * lh, base = Math.max(...st.map(t => up(t.font) * t.size)) + big * (lh - LH) / 2, fr = []; let x = 0; for (const q of g) { const t = sized(a, q.s), str = text.slice(q.i, q.j), w = measure(str, t, t.size); fr.push({ str, t, x, w, i: q.i, j: q.j }); x += w; }
+      const last = c === cuts.length - 1; if (a.align === 'justify' && !a.auto && !last) { const gaps = (text.slice(i, j).match(/ +/g) || []).length, more = gaps ? (W - x) / gaps : 0; if (more > 0) { const l = []; let shift = 0; for (const f of fr) { let u = f.x; for (const w of f.str.match(/\S+ *| +/g) || []) { const v = measure(w, f.t, f.t.size), add = / /.test(w) ? more : 0; l.push({ ...f, str: w, x: u + shift, w: v + add, nw: v }); u += v; shift += add; } } fr.splice(0, fr.length, ...l); x = W; } }
+      out.push({ i, j, y, h, base, w: x, frags: fr, mark: mark && !c && p.trim() ? mark(++no) : '' }); y += h;
+    }); if (n < paras.length - 1) y += a.ps || 0;
+  });
+  return { lines: out, h: y, w: Math.max(0, ...out.map(l => l.w)), ind, pad };
+}
+export const wrap = a => layout(a).lines.map(l => l.frags.map(f => f.str).join(''));
 export function fitText(a) { // grows the box to hold its text, keeping the top left corner still
-  const pad = a.pad ?? 3, ls = wrap(a), b = { ...a };
-  if (a.auto) b.w = Math.max(12, ...ls.map(l => measure(l, a, a.size) + pad * 2 + 1));
-  b.h = a.auto ? ls.length * a.size * LH + pad * 2 : Math.max(a.minh || 0, ls.length * a.size * LH + pad * 2);
+  const L = layout(a), b = { ...a }; if (a.auto) b.w = Math.max(12, L.w + L.ind + L.pad * 2 + 1);
+  b.h = a.auto ? L.h + L.pad * 2 : Math.max(a.minh || 0, L.h + L.pad * 2);
   const tl = boxPt(a, 0, 0), t2 = boxPt(b, 0, 0); b.x += tl[0] - t2[0]; b.y += tl[1] - t2[1];
   return b;
 }
@@ -123,22 +141,39 @@ export function measureLabel(a) {
   let L = 0; for (let i = 1; i < a.pts.length; i++) L += dist(a.pts[i - 1], a.pts[i]);
   return `${f(L * sc)} ${u}`;
 }
+// A wave along a straight line, from one end to the other.
+function wave(P, len, amp, half) { const n = Math.max(2, Math.round(len / half)), L = len / n, d = [['M', ...P(0, 0)]]; for (let i = 0; i < n; i++) { const s = (i % 2 ? -1 : 1) * amp * 1.33; d.push(['C', ...P(i * L + L * .36, s), ...P(i * L + L * .64, s), ...P((i + 1) * L, 0)]); } return d; }
+// One decoration line under, through or over something. P(along, up) gives page points.
+export function rule(P, len, kind, w, c, op) {
+  const o = { k: 'path', stroke: c, w, op }, line = v => poly([P(0, v), P(len, v)]); if (kind === 'wave') return [{ ...o, d: wave(P, len, w * 1.1 + .5, w * 2 + 1.4) }]; if (kind === 'double') return [{ ...o, d: line(w * .95), w: w * .8 }, { ...o, d: line(-w * .95), w: w * .8 }]; return [{ ...o, d: line(0), dash: kind === 'dash' ? [w * 3, w * 2.6] : kind === 'dot' ? [.01, w * 2.1] : null }];
+}
+export function textLines(a) { // every line with its place in the box: {x, y (of the letters), ...}
+  const L = layout(a), down = a.auto ? 0 : { mid: .5, end: 1 }[a.valign] * Math.max(0, a.h - L.pad * 2 - L.h) || 0, W = a.w - L.pad * 2 - L.ind; return { ...L, lines: L.lines.map(l => ({ ...l, x: L.pad + L.ind + (a.align === 'center' ? (W - l.w) / 2 : a.align === 'right' ? W - l.w : 0), top: L.pad + down + l.y, y: L.pad + down + l.y + l.base })) };
+}
 function textShapes(a, color) {
-  const pad = a.pad ?? 3, rot = a.rot || 0;
-  return wrap(a).map((str, i) => {
-    const w = measure(str, a, a.size), x = a.align === 'center' ? (a.w - w) / 2 : a.align === 'right' ? a.w - pad - w : pad, [px, py] = boxPt(a, x, pad + a.size * (LH * i + .92));
-    return { k: 'text', x: px, y: py, rot, str, w, size: a.size, font: a.font || 'sans', bold: a.bold, italic: a.italic, color };
-  }).filter(s => s.str);
+  const rot = a.rot || 0, op = a.opacity ?? 1, L = textLines(a), back = [], shade = [], front = [], rules = [], uw = t => a.uw || Math.max(.5, t.size * .06);
+  L.lines.forEach((l, n) => {
+    const word = (str, t, x, y, w, nw, to, more) => { const [px, py] = boxPt(a, x, y); to.push({ k: 'text', x: px, y: py, rot, str, w: nw, full: w, ln: n, size: t.size, font: t.font || 'sans', bold: t.bold, italic: t.italic, color: t.color || color, op, ...(a.ls ? { ls: a.ls } : {}), ...(a.ow ? { ol: a.ol || '#ffffff', ow: a.ow } : {}), ...more }); };
+    if (l.mark) { const t = { ...a, ls: 0, u: false, st: false, bold: a.bold, color: a.lc || color }, w = measure(l.mark, t, a.size), x = l.x - L.ind + (/\d|[a-z]/.test(l.mark) ? 0 : a.size * .12); word(l.mark, t, x, l.y, w, w, front, { ln: -1 - n, ls: 0 }); }
+    for (const f of l.frags) {
+      const t = f.t, raise = t.va === 'sup' ? -t.size / SMALL * .34 : t.va === 'sub' ? t.size / SMALL * .14 : 0, x = l.x + f.x, y = l.y + raise; if (t.bg) { const h = l.h - .4, P = (u, v) => boxPt(a, u, v); back.push({ k: 'path', d: poly([P(x - .5, l.top + .2), P(x + f.w + .5, l.top + .2), P(x + f.w + .5, l.top + h), P(x - .5, l.top + h)], true), fill: t.bg, op }); }
+      if (f.str.trim()) { if (a.sh) { const k = a.size * .055 * (a.sd || 1); word(f.str, t, x + k, y + k, f.w, f.nw ?? f.w, shade, { color: a.sh, op: op * .55, ow: 0, ln: -9999 }); } word(f.str, t, x, y, f.w, f.nw ?? f.w, front); }
+      for (const [k, v] of [['u', y + t.size * .13], ['st', y - t.size * .29], ['ov', y - t.size * .93]]) { const on = k === 'ov' ? a.ov : t[k]; if (!on) continue; const c = a.uc || t.color || color, w = uw({ size: a.size }), key = [k, on, c, Math.round(v * 9)].join(), p = rules.findLast(r => r.key === key && r.n === n && Math.abs(r.x1 - x) < .6); if (p) p.x1 = x + f.w; else rules.push({ key, n, x0: x, x1: x + f.w, v, on: on === true ? 'solid' : on, c, w }); }
+    }
+  });
+  return [...back, ...shade, ...front, ...rules.flatMap(r => rule((u, up2) => boxPt(a, r.x0 + u, r.v - up2), r.x1 - r.x0, r.on, r.w, r.c, op))];
 }
 export const MARKS = { tick: [[.08, .55], [.38, .85], [.94, .14]], cross: [[[.12, .12], [.88, .88]], [[.88, .12], [.12, .88]]] };
 
+export const autoLine = (t, h = 12) => Math.max(.8, h * (t === 'sq' ? .06 : .07));
 export function shapes(a) {
   const st = { stroke: a.color, w: a.width ?? 1.5, op: a.opacity ?? 1, dash: dashOf(a) }, fill = a.fill || null, both = d => fill && (a.fo ?? 1) < 1 ? [{ k: 'path', d, fill, op: st.op * a.fo }, { k: 'path', d, ...st }] : [{ k: 'path', d, ...st, fill }];
   switch (a.type) {
     case 'hl': return joinQuads(a.quads).map(q => ({ k: 'path', d: poly(quadPoly(q), true), fill: a.color, op: a.opacity ?? 1, mult: true }));
-    case 'ul': return a.quads.map(q => { const h = Math.hypot(q[0] - q[4], q[1] - q[5]), t = .06; return { k: 'path', d: [['M', q[4] + (q[0] - q[4]) * t, q[5] + (q[1] - q[5]) * t], ['L', q[6] + (q[2] - q[6]) * t, q[7] + (q[3] - q[7]) * t]], stroke: a.color, w: Math.max(.8, h * .07), op: a.opacity ?? 1 }; });
-    case 'so': return a.quads.map(q => { const h = Math.hypot(q[0] - q[4], q[1] - q[5]), t = .42; return { k: 'path', d: [['M', q[4] + (q[0] - q[4]) * t, q[5] + (q[1] - q[5]) * t], ['L', q[6] + (q[2] - q[6]) * t, q[7] + (q[3] - q[7]) * t]], stroke: a.color, w: Math.max(.8, h * .07), op: a.opacity ?? 1 }; });
-    case 'sq': return a.quads.map(q => { const L = Math.hypot(q[6] - q[4], q[7] - q[5]), n = Math.max(2, Math.round(L / 2.4)), d = []; for (let i = 0; i <= n; i++) { const t = i / n, u = i % 2 ? .1 : 0; d.push([i ? 'L' : 'M', q[4] + (q[6] - q[4]) * t + (q[0] - q[4]) * u, q[5] + (q[7] - q[5]) * t + (q[1] - q[5]) * u]); } return { k: 'path', d, stroke: a.color, w: .9, op: a.opacity ?? 1 }; });
+    case 'ul': case 'so': case 'sq': return a.quads.flatMap(q => { // width: thickness; dash and dbl: kind of line; off: moved up or down; amp and wl: size of the waves
+      const h = Math.hypot(q[0] - q[4], q[1] - q[5]) || 1, L = Math.hypot(q[6] - q[4], q[7] - q[5]) || 1, ux = (q[6] - q[4]) / L, uy = (q[7] - q[5]) / L, vx = (q[0] - q[4]) / h, vy = (q[1] - q[5]) / h, w = a.width || autoLine(a.type, h), more = Math.max(0, w - autoLine(a.type, h)), at = h * { ul: .06, so: .42, sq: .05 }[a.type] - (a.type === 'so' ? 0 : a.type === 'ul' ? more * .5 + (a.dbl ? w * .95 : 0) : more * .5 + Math.max(0, (a.amp || Math.max(.7, w * .95)) - .8) * .8 + (a.dbl ? w * 1.3 : 0)) - (a.type === 'so' ? -1 : 1) * (a.off || 0) /* a thicker line grows away from the words */, P = (u, v) => [q[4] + ux * u + vx * (at + v), q[5] + uy * u + vy * (at + v)], op = a.opacity ?? 1;
+      if (a.type === 'sq') { const amp = a.amp || Math.max(.7, w * .95), wl = (a.wl || Math.max(3.6, w * 4.4)) / 2, gap = a.dbl ? w * 1.3 + amp * .4 : 0; return (a.dbl ? [gap, -gap] : [0]).map(g => ({ k: 'path', d: wave((u, v) => P(u, v + g), L, amp, wl), stroke: a.color, w, op })); }
+      return rule(P, L, a.dbl ? 'double' : a.dash === 'dot' ? 'dot' : a.dash ? 'dash' : 'solid', w, a.color, op); });
     case 'ink': if (a.pressure) return a.paths.map(p => p.length < 3 ? { k: 'path', d: smooth(p), ...st } : { k: 'path', d: pressure(p, a.width), fill: a.color, op: st.op }); return [{ k: 'path', d: a.paths.flatMap(smooth), ...st }];
     case 'marker': return [{ k: 'path', d: a.paths.flatMap(smooth), ...st, mult: true }];
     case 'line': return lineShapes(a, st);
@@ -151,8 +186,8 @@ export function shapes(a) {
     case 'table': { const { W, H, h } = tableOf(a), k = a.h / h, o = [], P = (u, v) => boxPt(a, u, v * k), line = (u, v, x, y) => o.push({ k: 'path', d: poly([P(u, v), P(x, y)]), stroke: a.color, w: a.width, op: 1 }), box = (u, v, w, g, f) => o.push({ k: 'path', d: poly([P(u, v), P(u + w, v), P(u + w, v + g), P(u, v + g)], true), fill: f, op: 1 }); if (a.fill) box(0, 0, a.w, h, a.fill); if (a.head) box(0, 0, a.w, H[0], a.tint || '#e8ecef'); const nums = /^[-+\u20b9$€£]?\s?[\d,.]+\s?%?$/, right = a.cols.map((_, c) => { const l = a.rows.slice(a.head ? 1 : 0).map(q => (q[c] || '').trim()).filter(Boolean); return l.length > 0 && l.every(x => nums.test(x)); }); let v = 0; for (const [r, g] of H.entries()) { let u = 0; for (const [c, w] of W.entries()) { const t = cellOf(a, r, c, w); wrap(t).forEach((str, i) => { if (str) { const m = measure(str, t, a.size), num = right[c], [x, y] = P(u + (num ? w - 4 - m : 4), v + 4 + a.size * (LH * i + .92)); o.push({ k: 'text', x, y, rot: a.rot || 0, str, w: m, size: a.size, font: a.font || 'sans', bold: t.bold, color: a.ink || '#17161f' }); } }); u += w; } v += g; } if (a.width) { v = 0; line(0, 0, a.w, 0); for (const g of H) { v += g; line(0, v, a.w, v); } let u = 0; line(0, 0, 0, h); for (const w of W) { u += w; line(u, 0, u, h); } } return o; }
     case 'text': case 'callout': {
       const o = [];
-      if (a.type === 'callout') { const c = [a.x + a.w / 2, a.y + a.h / 2], t = a.tip, m = [boxPt(a, 0, a.h / 2), boxPt(a, a.w, a.h / 2), boxPt(a, a.w / 2, 0), boxPt(a, a.w / 2, a.h)].sort((x, y) => dist(x, t) - dist(y, t))[0] || c; o.push({ k: 'path', d: poly([m, t]), stroke: a.border || a.color, w: 1.2, op: 1 }, { k: 'path', d: head(t, m, 1.4), fill: a.border || a.color, op: 1 }); o[0].d = poly([m, [t[0] + (m[0] - t[0]) * Math.min(.9, 5 / (dist(m, t) || 1)), t[1] + (m[1] - t[1]) * Math.min(.9, 5 / (dist(m, t) || 1))]]); }
-      if (a.fill || a.border) o.push({ k: 'path', d: poly(corners(a), true), fill: a.fill, stroke: a.border, w: 1, op: a.opacity ?? 1 });
+      if (a.type === 'callout') { const c = [a.x + a.w / 2, a.y + a.h / 2], t = a.tip, m = [boxPt(a, 0, a.h / 2), boxPt(a, a.w, a.h / 2), boxPt(a, a.w / 2, 0), boxPt(a, a.w / 2, a.h)].sort((x, y) => dist(x, t) - dist(y, t))[0] || c; o.push({ k: 'path', d: poly([m, t]), stroke: a.border || a.color, w: Math.max(1.2, a.bw || 0), op: 1 }, { k: 'path', d: head(t, m, Math.max(1.4, a.bw || 0)), fill: a.border || a.color, op: 1 }); o[0].d = poly([m, [t[0] + (m[0] - t[0]) * Math.min(.9, 5 / (dist(m, t) || 1)), t[1] + (m[1] - t[1]) * Math.min(.9, 5 / (dist(m, t) || 1))]]); }
+      if (a.fill || a.border) { const d = boxShape({ ...a, type: 'rect' }), op = a.opacity ?? 1, w = a.bw || 1; if (a.fill) o.push({ k: 'path', d, fill: a.fill, op: op * (a.fo ?? 1) }); if (a.border) o.push({ k: 'path', d, stroke: a.border, w, op, dash: dashOf({ dash: a.bd, width: w }) }); }
       return o.concat(textShapes(a, a.color));
     }
     case 'note': { const b = { x: a.x, y: a.y, w: 20, h: 20, rot: a.rot || 0 }, p = (u, v) => boxPt(b, u, v); return [{ k: 'path', d: poly([p(1, 1), p(19, 1), p(19, 14), p(10, 14), p(5, 19), p(5, 14), p(1, 14)], true), fill: a.color, stroke: '#1b1b22', w: .8, op: 1 }, { k: 'path', d: [['M', ...p(4.5, 5.5)], ['L', ...p(15.5, 5.5)], ['M', ...p(4.5, 9.5)], ['L', ...p(12, 9.5)]], stroke: '#1b1b22', w: 1, op: 1 }]; }
@@ -182,7 +217,7 @@ export const dstr = d => d.map(c => c[0] + c.slice(1).map(f2).join(' ')).join(''
 export function toSvg(list, imgs) {
   return list.map(s => {
     if (s.k === 'path') return `<path d="${dstr(s.d)}" fill="${s.fill || 'none'}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"` : ''}${s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : ''}${s.op < 1 ? ` opacity="${s.op}"` : ''}${s.mult ? ' style="mix-blend-mode:multiply"' : ''}/>`;
-    if (s.k === 'text') { const t = s.rot * Math.PI / 180, c = Math.cos(t), n = Math.sin(t); return `<text transform="matrix(${c} ${n} ${n} ${-c} ${f2(s.x)} ${f2(s.y)})" xml:space="preserve" style="font:${esc(cssFont(s, s.size))};white-space:pre" fill="${s.color}">${esc(s.str)}</text>`; }
+    if (s.k === 'text') { const t = s.rot * Math.PI / 180, c = Math.cos(t), n = Math.sin(t); return `<text transform="matrix(${c} ${n} ${n} ${-c} ${f2(s.x)} ${f2(s.y)})" xml:space="preserve" style="font:${esc(cssFont(s, s.size))};white-space:pre${s.ls ? `;letter-spacing:${s.ls}px` : ''}" fill="${s.color}"${s.op < 1 ? ` opacity="${s.op}"` : ''}${s.ow ? ` stroke="${s.ol}" stroke-width="${s.ow}" stroke-linejoin="round"` : ''}>${esc(s.str)}</text>`; }
     if (s.k === 'img') { const m = s.m; return `<image href="${imgs[s.id] || ''}" width="1" height="1" preserveAspectRatio="none" transform="matrix(${m[0]} ${m[1]} ${-m[2]} ${-m[3]} ${m[4] + m[2]} ${m[5] + m[3]})"${s.op < 1 ? ` opacity="${s.op}"` : ''}/>`; }
     return '';
   }).join('');
@@ -191,7 +226,7 @@ export function shapeBounds(list) {
   const pts = []; let p = 1;
   for (const s of list) {
     if (s.k === 'path') { for (const c of s.d) for (let i = 1; i < c.length; i += 2) pts.push([c[i], c[i + 1]]); if (s.stroke) p = Math.max(p, s.w); }
-    if (s.k === 'text') { const t = s.rot * Math.PI / 180, c = Math.cos(t), n = Math.sin(t); for (const [u, v] of [[0, -.3], [s.w / s.size, -.3], [0, 1], [s.w / s.size, 1]]) pts.push([s.x + (u * c - v * n) * s.size, s.y + (u * n + v * c) * s.size]); }
+    if (s.k === 'text') { const t = s.rot * Math.PI / 180, c = Math.cos(t), n = Math.sin(t); const far = FACE[s.font]?.file ? .5 : .3, r = (s.full ?? s.w) / s.size, e = far > .3 ? .25 : 0; for (const [u, v] of [[-e, -far], [r + e, -far], [-e, far > .3 ? 1.2 : 1], [r + e, far > .3 ? 1.2 : 1]]) pts.push([s.x + (u * c - v * n) * s.size, s.y + (u * n + v * c) * s.size]); }
     if (s.k === 'img') for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) pts.push(ap(s.m, u, v));
   }
   const b = boundsOf(pts); return [b[0] - p, b[1] - p, b[2] + p, b[3] + p];

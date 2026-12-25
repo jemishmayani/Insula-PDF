@@ -1,0 +1,15 @@
+// The fonts for text. Each one is stored inside the PDF, so it looks the same on every device.
+// id, name in the list, font family, group, file name (none for the three that every PDF reader has), the styles it has (r b i z = bold italic)
+const L = [
+  ['sans', 'Arial', 'Arimo', 'Plain'], ['carlito', 'Calibri style', 'Carlito', 'Plain', 'carlito', 'rbiz'], ['opensans', 'Open Sans', 'Open Sans', 'Plain', 'open-sans', 'rbiz'], ['roboto', 'Roboto', 'Roboto', 'Plain', 'roboto', 'rbiz'], ['lato', 'Lato', 'Lato', 'Plain', 'lato', 'rbiz'], ['montserrat', 'Montserrat', 'Montserrat', 'Plain', 'montserrat', 'rbiz'], ['poppins', 'Poppins', 'Poppins', 'Plain', 'poppins', 'rbiz'], ['nunito', 'Nunito', 'Nunito', 'Plain', 'nunito', 'rbiz'],
+  ['serif', 'Times New Roman', 'Tinos', 'With serifs'], ['caladea', 'Cambria style', 'Caladea', 'With serifs', 'caladea', 'rbiz'], ['merriweather', 'Merriweather', 'Merriweather', 'With serifs', 'merriweather', 'rbiz'], ['garamond', 'Garamond', 'EB Garamond', 'With serifs', 'eb-garamond', 'rbiz'], ['lora', 'Lora', 'Lora', 'With serifs', 'lora', 'rbiz'], ['playfair', 'Playfair Display', 'Playfair Display', 'With serifs', 'playfair-display', 'rbiz'], ['robotoslab', 'Roboto Slab', 'Roboto Slab', 'With serifs', 'roboto-slab', 'rb'],
+  ['mono', 'Courier New', 'Cousine', 'Typewriter'], ['sourcecode', 'Source Code', 'Source Code Pro', 'Typewriter', 'source-code-pro', 'rbiz'],
+  ['caveat', 'Caveat', 'Caveat', 'Handwriting', 'caveat', 'rb'], ['kalam', 'Kalam', 'Kalam', 'Handwriting', 'kalam', 'rb'], ['patrick', 'Patrick Hand', 'Patrick Hand', 'Handwriting', 'patrick-hand', 'r'], ['dancing', 'Dancing Script', 'Dancing Script', 'Handwriting', 'dancing-script', 'rb'], ['vibes', 'Great Vibes', 'Great Vibes', 'Handwriting', 'great-vibes', 'r'], ['comic', 'Comic Neue', 'Comic Neue', 'Handwriting', 'comic-neue', 'rbiz'],
+  ['oswald', 'Oswald', 'Oswald', 'Headlines', 'oswald', 'rb'], ['bebas', 'Bebas Neue', 'Bebas Neue', 'Headlines', 'bebas-neue', 'r'], ['pacifico', 'Pacifico', 'Pacifico', 'Headlines', 'pacifico', 'r']
+];
+const END = { sans: "'Liberation Sans',Arial,sans-serif", serif: "'Times New Roman',serif", mono: "'Courier New',monospace" };
+export const FACES = L.map(([id, name, family, group, file, has]) => ({ id, name, family, group, file, has, css: `'${family}',${END[id] || (group === 'With serifs' ? 'serif' : group === 'Typewriter' ? 'monospace' : 'sans-serif')}` }));
+export const FACE = Object.fromEntries(FACES.map(f => [f.id, f]));
+export const FONTS = Object.fromEntries(FACES.map(f => [f.id, f.css]));
+// The file that is closest to a style, and what has to be imitated because the font has no such style.
+export function fileOf(s) { const f = FACE[s.font]; if (!f?.file) return null; let k = s.bold ? s.italic ? 'z' : 'b' : s.italic ? 'i' : 'r', bold = false, slant = false; if (!f.has.includes(k)) { if (k === 'z' || k === 'i') { slant = true; k = s.bold ? 'b' : 'r'; } if (!f.has.includes(k)) { bold = true; k = 'r'; } } return { file: `${f.file}-latin-${k === 'b' || k === 'z' ? 700 : 400}-${k === 'i' || k === 'z' ? 'italic' : 'normal'}.ttf`, bold, slant }; }

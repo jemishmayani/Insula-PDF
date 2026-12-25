@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+Thickness and style for underlines, strikethrough and wavy underlines, formatting for single words, 26 fonts that travel with the PDF, and a full set of text styles. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.4.0
 
-Marks that wait for you, a built-in document scanner, paper scanners on computers, a new home page, saving by itself, and copies with or without annotations. Ask Claude is removed. See [the release notes](docs/RELEASE_NOTES.md).
+Marks that wait for you, a built-in document scanner, paper scanners on computers, a new home page, saving by itself, and copies with or without annotations. Ask Claude is removed. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.4.0).
 
 ## 1.3.0
 

@@ -12,7 +12,8 @@
 | [foliate-js](https://github.com/johnfactotum/foliate-js) | Opening e-books | MIT |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | QR codes | MIT |
 | [Electron](https://github.com/electron/electron) | Desktop window | MIT |
+| [fontkit](https://github.com/Hopding/fontkit) | Stores fonts in PDFs | MIT |
 | [Lucide](https://lucide.dev) | Icons | ISC |
-| Arimo, Tinos, Cousine, Carlito, Caladea, Archivo, Caveat, Dancing Script, Great Vibes ([Fontsource](https://fontsource.org)) | Fonts | See each font in the app's licence list |
+| Arimo, Tinos, Cousine, Carlito, Caladea, Archivo, Caveat, Dancing Script, Great Vibes, Open Sans, Roboto, Roboto Slab, Lato, Montserrat, Poppins, Nunito, Merriweather, EB Garamond, Lora, Playfair Display, Source Code Pro, Kalam, Patrick Hand, Comic Neue, Oswald, Bebas Neue, Pacifico ([Fontsource](https://fontsource.org)) | Fonts | See each font in the app's licence list |
 
 The full licence texts are gathered into `src/lib/licences.txt` by `npm run libs` and ship inside the app.

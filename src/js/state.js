@@ -1,6 +1,6 @@
 // Open documents, undo history, pages on screen, and crash recovery.
 import * as pdfjs from '../lib/pdf.js';
-import { shapes, toSvg, uid, inv, ap, boxPt, corners, isBox, boundsOf, clamp, quadPoly, measure, bendPt } from './core.js';
+import { shapes, toSvg, uid, inv, ap, boxPt, corners, isBox, boundsOf, clamp, quadPoly, measure, bendPt, lacks, loadFonts } from './core.js';
 import { importAnnots, loadLib } from './pdfio.js';
 import { getLines } from './text.js';
 import * as host from './host.js';
@@ -33,8 +33,9 @@ export async function makeDoc(name, bytes, path, askPw) {
 export async function fill(doc, bytes) {
   const r = await importAnnots(bytes); if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
   const sid = await addSource(doc, r.bytes), pages = doc.src[sid].pages.map((_, i) => ({ id: uid(), sid, idx: i, rot: 0, crop: null }));
-  doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} }; doc.first = doc.st.annots;
+  doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} }; doc.first = doc.st.annots; await fontsFor(doc.st.annots);
 }
+export const fontsFor = async l => { const f = lacks(l); if (f.length) await loadFonts(f); };
 export function commit(patch, d = S.cur, quiet) { const old = d.st; d.undo.push(old); if (d.undo.length > 200) d.undo.shift(); d.redo = []; d.st = { ...old, ...patch }; changed(d, old, quiet); }
 export function changed(d, old, quiet) { d.dirty = true; host.setDirty(true); if (d === S.cur) { S.sel = S.sel.filter(i => d.st.annots.some(a => a.id === i)); if (old.pages !== d.st.pages) layout(); else drawAll(); if (!quiet) bus.panels(); bus.chrome(); } stash(d); bus.auto?.(d); }
 export function undo(back = true) { const d = S.cur; if (!d) return; if (bus.pend?.()) { bus.dropPend(); if (back) return; } const a = back ? d.undo : d.redo, b = back ? d.redo : d.undo; if (!a.length) return; const old = d.st; b.push(old); d.st = a.pop(); changed(d, old); if (old.form !== d.st.form) refields(); }
@@ -53,9 +54,14 @@ export function geo(p, d = S.cur) {
   if (p.crop) { const r = v.convertToViewportRectangle(p.crop); x = Math.min(r[0], r[2]); y = Math.min(r[1], r[3]); w = Math.abs(r[2] - r[0]); h = Math.abs(r[3] - r[1]); }
   const M = pg.getViewport({ scale: 1, rotation: R, offsetX: -x, offsetY: -y }).transform; return pg._geo[k] = { pg, R, x, y, w, h, fw: v.width, fh: v.height, M, I: inv(M), vp: s => pg.getViewport({ scale: s, rotation: R, offsetX: -x * s, offsetY: -y * s }) };
 }
+// The pieces of one line (words in different styles) become one line again, so that searching works across them.
+function oneLine(l) {
+  const by = new Map(); for (const s of l) by.has(s.ln) ? by.get(s.ln).push(s) : by.set(s.ln, [s]); return [...by.values()].map(g => { if (g.length < 2) return g[0]; const a = g[0], t = a.rot * Math.PI / 180, u = [Math.cos(t), Math.sin(t)], xs = [], xe = []; let str = '';
+    for (const s of g) { const x0 = (s.x - a.x) * u[0] + (s.y - a.y) * u[1]; let q = 0; for (let i = 1; i <= s.str.length; i++) { xs.push(x0 + q); q = measure(s.str.slice(0, i), s, s.size); xe.push(x0 + q); } str += s.str; } return { o: [a.x, a.y], u, size: Math.max(...g.map(s => s.size)), w: xe.at(-1), str, xs, xe }; });
+}
 // Text on a page: what the file contains, plus text boxes that were typed or changed here.
 export async function linesOf(p, d = S.cur) {
-  const own = d.st.annots.filter(a => a.page === p.id && (a.type === 'text' || a.type === 'callout')).flatMap(a => shapes(a).filter(s => s.k === 'text').map(s => { const t = s.rot * Math.PI / 180, xs = [], xe = []; let q = 0; for (let i = 1; i <= s.str.length; i++) { xs.push(q); q = measure(s.str.slice(0, i), s, s.size); xe.push(q); } return { o: [s.x, s.y], u: [Math.cos(t), Math.sin(t)], size: s.size, w: s.w, str: s.str, xs, xe, ann: a.id }; }));
+  const own = d.st.annots.filter(a => a.page === p.id && (a.type === 'text' || a.type === 'callout')).flatMap(a => oneLine(shapes(a).filter(s => s.k === 'text' && s.ln !== -9999)).map(s => { if (s.xs) return { ...s, ann: a.id }; const t = s.rot * Math.PI / 180, xs = [], xe = []; let q = 0; for (let i = 1; i <= s.str.length; i++) { xs.push(q); q = measure(s.str.slice(0, i), s, s.size); xe.push(q); } return { o: [s.x, s.y], u: [Math.cos(t), Math.sin(t)], size: s.size, w: s.w, str: s.str, xs, xe, ann: a.id }; }));
   const l = await getLines(d.src[p.sid].pages[p.idx]); return own.length ? [...l, ...own] : l;
 }
 export const Z = () => S.zoom * 96 / 72;
@@ -162,4 +168,4 @@ export async function shot(d) { const p = d.st.pages[0], k = [p.sid, p.idx, p.ro
 async function tidy() { const all = (await tx('readonly', a => a.getAll())).sort((a, b) => b.at - a.at), drop = all.slice(12).filter(d => !S.docs.some(x => x.id === d.id)), keep = new Set(all.filter(d => !drop.includes(d)).flatMap(d => d.sids)), keys = await tx('readonly', (a, b) => b.getAllKeys()); await tx('readwrite', (a, b) => { drop.forEach(d => a.delete(d.id)); keys.forEach(k => { if (!keep.has(k)) b.delete(k); }); }); }
 export const recents = async () => { try { return (await tx('readonly', a => a.getAll())).sort((a, b) => b.at - a.at); } catch { return []; } };
 export const forget = async id => { try { await tx('readwrite', a => a.delete(id)); await tidy(); } catch { } };
-export async function restore(id) { const r = await tx('readonly', a => a.get(id)), d = { id: r.id, name: r.name, path: r.path, size: r.size, thumb: r.thumb, pw: r.pw || '', src: {}, imgs: r.imgs, undo: [], redo: [], st: r.st, dirty: r.dirty, signed: r.signed || null, book: r.book || null, page: 0 }; for (const s of r.sids) await addSource(d, await tx('readonly', (a, b) => b.get(s)), s); return d; }
+export async function restore(id) { const r = await tx('readonly', a => a.get(id)), d = { id: r.id, name: r.name, path: r.path, size: r.size, thumb: r.thumb, pw: r.pw || '', src: {}, imgs: r.imgs, undo: [], redo: [], st: r.st, dirty: r.dirty, signed: r.signed || null, book: r.book || null, page: 0 }; await fontsFor(d.st.annots); for (const s of r.sids) await addSource(d, await tx('readonly', (a, b) => b.get(s)), s); return d; }
