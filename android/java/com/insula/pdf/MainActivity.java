@@ -43,9 +43,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this); root.setBackgroundColor(0xff0d1114); root.addView(web, new FrameLayout.LayoutParams(-1, -1)); setContentView(root);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); bars(true);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
-            int l = i.getSystemWindowInsetLeft(), t = i.getSystemWindowInsetTop(), r = i.getSystemWindowInsetRight(), m = i.getSystemWindowInsetBottom();
-            if (l != v.getPaddingLeft() || t != v.getPaddingTop() || r != v.getPaddingRight() || m != v.getPaddingBottom()) { v.setPadding(l, t, r, m); v.requestLayout(); web.invalidate(); }
-            return i.consumeSystemWindowInsets();
+            fill(i, true); settle(); return Build.VERSION.SDK_INT >= 30 ? Space.none(i) : i.consumeSystemWindowInsets(); // the page gets zeros: it must not make room for the keyboard a second time, nor keep that room later
         } });
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); /* or the camera picture stays still after Android asks for permission */ s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
@@ -79,9 +77,41 @@ public class MainActivity extends Activity {
 
     private PermissionRequest camera; private String picking; private boolean whole, lastDark = true;
     private void bars(boolean dark) { lastDark = dark; root.setSystemUiVisibility((whole ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0) | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* light navigation bar */)); }
-    // Some phones do not say when the keyboard has gone, for example after a system box closes. Asking again puts the page back to full size.
-    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on && root != null) { root.requestApplyInsets(); root.postDelayed(new Runnable() { @Override public void run() { root.requestApplyInsets(); } }, 400); } }
-    @Override protected void onResume() { super.onResume(); if (root != null) root.requestApplyInsets(); }
+    // The page fills what the system bars and the keyboard leave free. Some phones do not say when the keyboard has gone, and sometimes the
+    // page keeps its old, short height. So a moment after every change the real numbers are compared again, and put right if they differ.
+    private int nudges; private String seen = ""; private final Runnable check = new Runnable() { @Override public void run() { compare(); } };
+    private void settle() { if (root == null) return; root.removeCallbacks(check); for (int t : new int[]{80, 400, 1000}) root.postDelayed(check, t); }
+    private void fill(WindowInsets i, boolean keys) {
+        int[] s = Build.VERSION.SDK_INT >= 30 ? Space.of(i, keys) : new int[]{i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), keys ? i.getSystemWindowInsetBottom() : Math.min(i.getSystemWindowInsetBottom(), i.getStableInsetBottom())};
+        if (s[0] != root.getPaddingLeft() || s[1] != root.getPaddingTop() || s[2] != root.getPaddingRight() || s[3] != root.getPaddingBottom()) { root.setPadding(s[0], s[1], s[2], s[3]); root.requestLayout(); web.invalidate(); }
+    }
+    private void compare() {
+        if (root == null || web == null || isFinishing()) return;
+        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
+            String[] n = r == null ? new String[0] : r.replace("\"", "").split(" "); if (n.length != 3 || isFinishing()) return; WindowInsets i = root.getRootWindowInsets();
+            if (i != null) fill(i, n[0].equals("1")); // nobody is typing, so there is no keyboard to make room for
+            View all = getWindow().getDecorView(); if (all.getHeight() - root.getHeight() > 8 || root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - web.getHeight() > 8) { all.requestLayout(); root.requestLayout(); web.requestLayout(); }
+            if (web.isLayoutRequested() || web.getHeight() == 0) return; float a, b; try { a = Float.parseFloat(n[1]); b = Float.parseFloat(n[2]); } catch (NumberFormatException e) { return; }
+            if (Math.abs(a - web.getHeight()) < 9 && Math.abs(b - web.getHeight()) < 9) { nudges = 0; seen = ""; return; }
+            String now = web.getHeight() + " " + n[1] + " " + n[2]; if (!now.equals(seen)) { seen = now; root.removeCallbacks(check); root.postDelayed(check, 450); return; } // it may still be on its way
+            if (nudges++ < 4) nudge(nudges > 2);
+        } });
+    }
+    /** Makes the page measure itself again: one point shorter for a moment, and if that is not enough, taken off the screen and put back. */
+    private void nudge(final boolean hard) {
+        final FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) web.getLayoutParams(); p.bottomMargin = 2; web.setLayoutParams(p); if (hard) web.setVisibility(View.INVISIBLE);
+        root.postDelayed(new Runnable() { @Override public void run() { p.bottomMargin = 0; web.setLayoutParams(p); web.setVisibility(View.VISIBLE); web.invalidate(); settle(); } }, 60);
+    }
+    /** Android 11 and later say how much room each thing takes. In its own class, because older phones do not have these names. */
+    private static final class Space {
+        static int[] of(WindowInsets i, boolean keys) { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); int k = keys && i.isVisible(WindowInsets.Type.ime()) ? i.getInsets(WindowInsets.Type.ime()).bottom : 0; return new int[]{b.left, b.top, b.right, Math.max(b.bottom, k)}; }
+        static WindowInsets none(WindowInsets i) { android.graphics.Insets z = android.graphics.Insets.NONE; return new WindowInsets.Builder(i).setInsets(WindowInsets.Type.systemBars(), z).setInsets(WindowInsets.Type.displayCutout(), z).setInsets(WindowInsets.Type.ime(), z).setVisible(WindowInsets.Type.ime(), false).setDisplayCutout(null).build(); }
+    }
+    private void again() { if (root == null) return; nudges = 0; root.requestApplyInsets(); settle(); }
+    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) again(); }
+    @Override protected void onResume() { super.onResume(); again(); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); again(); }
+    @Override public void onMultiWindowModeChanged(boolean in, android.content.res.Configuration c) { super.onMultiWindowModeChanged(in, c); again(); }
 
     /** Everything is served from inside the app. Any other address gets an empty refusal, so nothing goes online. */
     private WebResourceResponse serve(Uri u) {
@@ -201,6 +231,8 @@ public class MainActivity extends Activity {
                 if (s != 200) r = s == 401 || s == 403 ? "private" : "missing"; else { InputStream in = new java.io.BufferedInputStream(c.getInputStream(), 65536); OutputStream o = new FileOutputStream(f); byte[] b = new byte[65536]; int n; long t = 0; String head = ""; r = ""; while ((n = in.read(b)) > 0) { if (head.length() < 1024) { head += new String(b, 0, Math.min(n, 1024), "ISO-8859-1"); if (head.length() >= 1024 && !head.contains("%PDF")) { r = "notpdf"; break; } } o.write(b, 0, n); t += n; if (t > 300000000L) { r = "big"; break; } } o.close(); in.close(); if (r.isEmpty()) { if (!head.contains("%PDF")) r = "notpdf"; else { r = hand(Files.uri(f)); } } }
             } catch (Exception e) { r = "offline"; } finally { if (c != null) c.disconnect(); } if (!r.contains("/__open/")) f.delete(); reply(id, r);
         } }.start(); }
+        /** The page asks for this when a text box is left, and now and then when the screen is touched. */
+        @JavascriptInterface public void fit() { runOnUiThread(new Runnable() { @Override public void run() { settle(); } }); }
         @JavascriptInterface public void full(final boolean on) { runOnUiThread(new Runnable() { @Override public void run() { whole = on; bars(lastDark); } }); }
         /** The version check, when the person asked for it. */
         @JavascriptInterface public void latest(final String id) { new Thread() { @Override public void run() {

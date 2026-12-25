@@ -1,0 +1,30 @@
+#!/bin/bash
+# Opens and closes the keyboard in many ways and checks that the page fills the whole screen afterwards.
+# Use: keys.sh NAME [soft]   With "soft", trouble is written down but does not stop the test.
+N=${1:-now}; O=tests/out; mkdir -p $O; P=com.insula.pdf; A=$P/.MainActivity; bad=0
+at() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "(text|content-desc|hint|resource-id)=\"$1\"" | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '; }
+tap() { set -- $(at "$1"); [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
+S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
+keys() { adb shell dumpsys input_method | grep -oE 'mInputShown=(true|false)' | head -1; }
+page() { adb shell input swipe $((W/2)) $((H*6/10)) $((W/2)) $((H*5/10)) 150; sleep 1; tap pno; sleep 3; K=$(keys); adb shell input text 2; sleep 1; }
+check() { sleep 4; adb exec-out screencap -p > $O/keys-$N-$1.png; R=$(/usr/bin/python3 - $O/keys-$N-$1.png <<'P'
+import sys
+from PIL import Image
+i=Image.open(sys.argv[1]).convert('L'); w,h=i.size
+# The bottom bar holds icons and words: rows with contrast. The lowest such row has to be close to the bottom of the screen (above the system's own bar).
+f=lambda y:(lambda r:max(r)-min(r))([i.getpixel((x,y)) for x in range(w//12,w//4)])
+print(max([y for y in range(h//3,h*96//100) if f(y)>40] or [0])*100//h)
+P
+); T=ok; [ "$R" -lt 86 ] && { T=SHORT; bad=1; }; echo "KEYS $N $1 $T bottom bar ends at $R% $K" | tee -a $O/keys-$N.txt; }
+rm -f $O/keys-$N.txt; adb shell am force-stop $P; adb shell settings put secure show_ime_with_hard_keyboard 1; adb shell settings put system accelerometer_rotation 0; adb shell am start -W -n $A --ez guide true >/dev/null; sleep 20
+echo "KEYS $N $(adb shell dumpsys webviewupdate | grep -i 'current webview' | head -1)" | tee -a $O/keys-$N.txt
+check start
+page; adb exec-out screencap -p > $O/keys-$N-open.png; adb shell input keyevent 66; check enter
+page; adb shell input keyevent 4; check back
+page; adb shell input keyevent 3; sleep 3; adb shell am start -n $A >/dev/null; check home
+page; adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; check sleep
+page; adb shell input keyevent 187; sleep 3; adb shell am start -n $A >/dev/null; check recents
+page; adb shell settings put system user_rotation 1; sleep 3; adb shell settings put system user_rotation 0; check turned
+page; adb shell input tap $((W/2)) $((H*45/100)); check beside
+page; adb shell input tap $((W/2)) $((H*45/100)); sleep 0.15; tap pno; sleep 0.3; adb shell input keyevent 66; check quick
+[ "$2" = soft ] && exit 0; [ $bad = 0 ] || { echo "::error::android: part of the screen stayed empty: $(grep SHORT $O/keys-$N.txt | tr '\n' '|')"; exit 1; }
