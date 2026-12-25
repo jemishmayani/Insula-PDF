@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
         });
         take(getIntent());
         web.loadUrl(HOME + "index.html");
+        web.requestFocus(); // the camera is only given to a page that has focus
         tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() { @Override public void onInit(int st) { ttsOk = st == TextToSpeech.SUCCESS; } });
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
