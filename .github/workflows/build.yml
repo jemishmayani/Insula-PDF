@@ -106,9 +106,10 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b > /dev/null
           xcrun simctl install "$ID" "ios/build/Release-iphonesimulator/Insula.app"
-          xcrun simctl launch "$ID" com.insula.pdf; sleep 15; xcrun simctl io "$ID" screenshot tests/out/ios-home.png
+          xcrun simctl launch "$ID" com.insula.pdf; sleep 15
           xcrun simctl terminate "$ID" com.insula.pdf; SIMCTL_CHILD_INSULA_GUIDE=1 xcrun simctl launch "$ID" com.insula.pdf; sleep 20; xcrun simctl io "$ID" screenshot tests/out/ios-pdf.png
           xcrun simctl terminate "$ID" com.insula.pdf; (SIMCTL_CHILD_INSULA_SELFTEST=1 xcrun simctl launch --console-pty "$ID" com.insula.pdf > self.txt 2>&1 &); for i in $(seq 60); do grep -q SELFTEST self.txt && break; sleep 3; done; sleep 3; xcrun simctl io "$ID" screenshot tests/out/ios-selftest.png; grep SELFTEST self.txt || true
+          xcrun simctl terminate "$ID" com.insula.pdf; xcrun simctl launch "$ID" com.insula.pdf; sleep 12; xcrun simctl io "$ID" screenshot tests/out/ios-home.png
           grep -q "pages=3.*Test page 2 Foot 2" self.txt || { echo "::error::ios: making a PDF failed: $(grep SELFTEST self.txt | head -1)"; exit 1; }
           grep -q "cam=true.*edge=ok:made.*grab=ok,notpdf,secure" self.txt || { echo "::error::ios: camera, page finding or web address failed: $(grep SELFTEST self.txt | head -1)"; exit 1; }
       - uses: actions/upload-artifact@v4

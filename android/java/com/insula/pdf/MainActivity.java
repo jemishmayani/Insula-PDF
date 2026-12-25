@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
             return i.consumeSystemWindowInsets();
         } });
         WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
+        s.setJavaScriptEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); /* or the camera picture stays still after Android asks for permission */ s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportZoom(false); s.setTextZoom(100);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Bridge(), "InsulaAndroid");
@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) { return choose(cb, p); }
+            @Override public android.graphics.Bitmap getDefaultVideoPoster() { return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888); }
             // The built-in document scanner: the camera only, and only for the app's own page.
             @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(new Runnable() { @Override public void run() {
                 if (!r.getOrigin().toString().startsWith("https://insula.app") || !Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { r.deny(); return; }
