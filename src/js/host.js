@@ -52,7 +52,7 @@ const talks = {}; window.insulaAsk = (id, what, v) => talks[id]?.(what, v); D?.o
 export const claude = {
   can: !!(D?.ask || A?.ask || I || window.insulaTestAsk),
   hasKey: async () => D ? D.hasKey() : A ? A.keyHas() : I ? !!(await ask('keyHas')) : !!window.insulaTestAsk,
-  setKey: async k => D ? D.setKey(k) : A ? A.keySave(k) : I ? !!(await ask('keySave', { key: k })) : true, // '' removes it
+  setKey: async k => D ? D.setKey(k) : A ? A.keySave(k) : I ? await ask('keySave', { key: k }) : true, // '' removes it
   // Sends one request; calls head(status), then data(bytes) for each piece. Resolves with '' when it ended well, or with what went wrong.
   ask: (body, head, data, signal) => new Promise(ok => { const id = 'a' + (++seq); talks[id] = (w, v) => { if (w === 'head') head(+v); else if (w === 'data') data(typeof v === 'string' ? Uint8Array.from(atob(v), c => c.charCodeAt(0)) : new Uint8Array(v)); else { delete talks[id]; ok(w === 'fail' ? String(v || 'failed') : ''); } }; const stop = () => { if (D) D.askStop(id); else if (A) A.askStop(id); else if (I) ask('askStop', { of: id }); talks[id]?.('fail', 'stopped'); }; signal?.addEventListener('abort', stop, { once: true }); if (D) D.ask(id, body); else if (A) A.ask(id, body); else if (I) I.postMessage({ id, msg: 'ask', body }); else window.insulaTestAsk(body, (w, v) => talks[id]?.(w, v)); })
 };

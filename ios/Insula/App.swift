@@ -85,7 +85,8 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
             if let s = b["data"] as? String, let d = Data(base64Encoded: s) { let p = UIPrintInteractionController.shared; p.printingItem = d; p.present(animated: true) }; reply(id, true)
         // Ask Claude. The key stays in the keychain and is never handed back to the page. Requests can only go to Anthropic.
         case "keyHas": reply(id, Vault.read() != nil)
-        case "keySave": let k = b["key"] as? String ?? ""; reply(id, k.isEmpty ? Vault.clear() : k.range(of: "^sk-ant-[A-Za-z0-9_-]{20,300}$", options: .regularExpression) != nil && Vault.save(k))
+        case "keySave": let k = b["key"] as? String ?? ""; 
+            if k.isEmpty { reply(id, Vault.clear()) } else if k.range(of: "^sk-ant-[A-Za-z0-9_-]{20,300}$", options: .regularExpression) == nil { reply(id, false) } else if Vault.save(k) { reply(id, true) } else { reply(id, "session") }
         case "ask":
             let told: (String, String) -> Void = { w, v in DispatchQueue.main.async { self.web.evaluateJavaScript("insulaAsk(\(self.quote(id)),\(self.quote(w)),\(self.quote(v)))") } }
             guard let k = Vault.read(), let s = b["body"] as? String else { told("fail", "no key"); return }
@@ -146,7 +147,8 @@ final class Talk: NSObject, URLSessionDataDelegate {
 /// The person's Anthropic key, in the keychain of this device only.
 enum Vault {
     private static let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.insula.pdf.claude", kSecAttrAccount as String: "key"]
-    static func read() -> String? { var g = q; g[kSecReturnData as String] = true; var o: CFTypeRef?; return SecItemCopyMatching(g as CFDictionary, &o) == errSecSuccess ? (o as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil }
-    static func save(_ k: String) -> Bool { _ = clear(); var a = q; a[kSecValueData as String] = Data(k.utf8); a[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly; return SecItemAdd(a as CFDictionary, nil) == errSecSuccess }
-    static func clear() -> Bool { let s = SecItemDelete(q as CFDictionary); return s == errSecSuccess || s == errSecItemNotFound }
+    private static var held: String? // only when the keychain refuses: kept until the app closes
+    static func read() -> String? { if let h = held { return h }; var g = q; g[kSecReturnData as String] = true; var o: CFTypeRef?; return SecItemCopyMatching(g as CFDictionary, &o) == errSecSuccess ? (o as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil }
+    static func save(_ k: String) -> Bool { _ = clear(); var a = q; a[kSecValueData as String] = Data(k.utf8); a[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly; let ok = SecItemAdd(a as CFDictionary, nil) == errSecSuccess; held = ok ? nil : k; return ok }
+    static func clear() -> Bool { let had = held != nil; held = nil; let s = SecItemDelete(q as CFDictionary); return had || s == errSecSuccess || s == errSecItemNotFound }
 }
