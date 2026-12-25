@@ -6,7 +6,7 @@ window.insulaReply = (id, v) => { waits[id]?.(v); delete waits[id]; };
 const ask = (msg, extra = {}) => new Promise(r => { const id = String(++seq); waits[id] = r; I.postMessage({ id, msg, ...extra }); });
 const bytesOf = async d => d instanceof Blob ? new Uint8Array(await d.arrayBuffer()) : typeof d === 'string' ? new TextEncoder().encode(d) : d;
 // Android: after a text box is left, and at a touch now and then, make sure that the page has the whole screen again.
-if (A?.fit) { let last = 0; const fit = () => { last = Date.now(); A.fit(); }; addEventListener('focusout', () => setTimeout(fit, 250)); addEventListener('pointerup', () => { if (Date.now() - last > 2000) fit(); }, true); }
+if (A?.fit) { let last = 0; const fit = () => { last = Date.now(); A.fit(); }; addEventListener('focusout', () => setTimeout(fit, 250)); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (Date.now() - last > 2000) fit(); }, true); }
 export const kind = D ? 'desktop' : A ? 'android' : I ? 'ios' : 'web';
 export function pickFiles(accept, multiple) { // -> [{name, data, path?}]
   if (D) return D.open(accept, multiple); const got = async l => Promise.all(l.map(async f => ({ name: f.name, path: f.path || null, data: new Uint8Array(await (await fetch(f.url)).arrayBuffer()) })));

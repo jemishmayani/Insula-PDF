@@ -22,7 +22,7 @@ check start
 page; adb exec-out screencap -p > $O/keys-$N-open.png; adb shell input keyevent 66; check enter
 page; adb shell input keyevent 4; check back
 page; adb shell input keyevent 3; sleep 3; adb shell am start -n $A >/dev/null; check home
-page; adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; check sleep
+for n in 1 2 3; do page; adb shell input keyevent 26; sleep $n; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; check sleep$n; done
 page; adb shell input keyevent 187; sleep 3; adb shell am start -n $A >/dev/null; check recents
 page; adb shell settings put system user_rotation 1; sleep 3; adb shell settings put system user_rotation 0; check turned
 page; adb shell input tap $((W/2)) $((H*45/100)); check beside

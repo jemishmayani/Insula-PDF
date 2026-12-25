@@ -80,16 +80,17 @@ public class MainActivity extends Activity {
     // The page fills what the system bars and the keyboard leave free. Some phones do not say when the keyboard has gone, and sometimes the
     // page keeps its old, short height. So a moment after every change the real numbers are compared again, and put right if they differ.
     private int nudges; private String seen = ""; private final Runnable check = new Runnable() { @Override public void run() { compare(); } };
-    private void settle() { if (root == null) return; root.removeCallbacks(check); for (int t : new int[]{80, 400, 1000}) root.postDelayed(check, t); }
+    private long asked; private void settle() { if (root == null) return; asked = SystemClock.uptimeMillis(); root.removeCallbacks(check); for (int t : new int[]{80, 400, 1000}) root.postDelayed(check, t); }
     private void fill(WindowInsets i, boolean keys) {
         int[] s = Build.VERSION.SDK_INT >= 30 ? Space.of(i, keys) : new int[]{i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), keys ? i.getSystemWindowInsetBottom() : Math.min(i.getSystemWindowInsetBottom(), i.getStableInsetBottom())};
         if (s[0] != root.getPaddingLeft() || s[1] != root.getPaddingTop() || s[2] != root.getPaddingRight() || s[3] != root.getPaddingBottom()) { root.setPadding(s[0], s[1], s[2], s[3]); root.requestLayout(); web.invalidate(); }
     }
     private void compare() {
         if (root == null || web == null || isFinishing()) return;
-        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-3),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
+        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&!a.readOnly&&(a.isContentEditable||a.tagName=='TEXTAREA'||a.tagName=='INPUT'&&!/^(checkbox|radio|button|range|color|file|submit)$/.test(a.type))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-3),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
             String[] n = r == null ? new String[0] : r.replace("\"", "").split(" "); if (n.length != 4 || isFinishing()) return; WindowInsets i = root.getRootWindowInsets();
-            if (i != null) fill(i, n[0].equals("1")); // nobody is typing, so there is no keyboard to make room for
+            // Nobody is typing, so there is no keyboard to make room for, even when Android still says so. It is also told to go, in case an empty one was left on the screen.
+            boolean keys = n[0].equals("1") || SystemClock.uptimeMillis() - asked < 350; if (i != null) { fill(i, keys); if (!keys && Build.VERSION.SDK_INT >= 30 && Space.typing(i)) { android.util.Log.i("insula", "FIT a keyboard was left open"); hideKeys(); } }
             View all = getWindow().getDecorView(); if (all.getHeight() - root.getHeight() > 8 || root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - web.getHeight() > 8) { all.requestLayout(); root.requestLayout(); web.requestLayout(); }
             if (web.isLayoutRequested() || web.getHeight() == 0) return; float a, b; try { a = Float.parseFloat(n[1]); b = Float.parseFloat(n[2]); } catch (NumberFormatException e) { return; }
             if (Math.abs(a - web.getHeight()) < 9 && Math.abs(b - web.getHeight()) < 9) { seen = ""; if (n[3].equals("1")) nudges = 0; else painted(); return; }
@@ -116,8 +117,11 @@ public class MainActivity extends Activity {
     /** Android 11 and later say how much room each thing takes. In its own class, because older phones do not have these names. */
     private static final class Space {
         static int[] of(WindowInsets i, boolean keys) { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); int k = keys && i.isVisible(WindowInsets.Type.ime()) ? i.getInsets(WindowInsets.Type.ime()).bottom : 0; return new int[]{b.left, b.top, b.right, Math.max(b.bottom, k)}; }
+        static boolean typing(WindowInsets i) { return i.isVisible(WindowInsets.Type.ime()); }
         static WindowInsets none(WindowInsets i) { android.graphics.Insets z = android.graphics.Insets.NONE; return new WindowInsets.Builder(i).setInsets(WindowInsets.Type.systemBars(), z).setInsets(WindowInsets.Type.displayCutout(), z).setInsets(WindowInsets.Type.ime(), z).setVisible(WindowInsets.Type.ime(), false).setDisplayCutout(null).build(); }
     }
+    private void hideKeys() { ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(), 0); }
+    @Override protected void onStop() { hideKeys(); super.onStop(); } // some phones lose the keyboard while the app is away, but keep its room
     private void again() { if (root == null) return; nudges = 0; seen = ""; root.requestApplyInsets(); settle(); }
     @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) again(); }
     @Override protected void onResume() { super.onResume(); again(); }
