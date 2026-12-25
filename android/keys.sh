@@ -27,4 +27,8 @@ page; adb shell input keyevent 187; sleep 3; adb shell am start -n $A >/dev/null
 page; adb shell settings put system user_rotation 1; sleep 3; adb shell settings put system user_rotation 0; check turned
 page; adb shell input tap $((W/2)) $((H*45/100)); check beside
 page; adb shell input tap $((W/2)) $((H*45/100)); sleep 0.15; tap pno; sleep 0.3; adb shell input keyevent 66; check quick
+# The fault that some phones show, made on purpose. Pictures before and after one touch.
+for k in 1 2; do adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $A --ez guide true --ei spoil $k >/dev/null; sleep 20; adb exec-out screencap -p > $O/keys-$N-spoilt$k.png
+  for i in 1 2 3; do adb shell input swipe $((W/2)) $((H*4/10)) $((W/2)) $((H*38/100)) 200; sleep 3; done; check mended$k; adb logcat -d | grep -oE 'FIT .*' | tail -6 | tee -a $O/keys-$N.txt; done
+adb logcat -d | grep -A4 'FATAL EXCEPTION' | tee -a $O/keys-$N.txt | grep -q . && bad=1
 [ "$2" = soft ] && exit 0; [ $bad = 0 ] || { echo "::error::android: part of the screen stayed empty: $(grep SHORT $O/keys-$N.txt | tr '\n' '|')"; exit 1; }

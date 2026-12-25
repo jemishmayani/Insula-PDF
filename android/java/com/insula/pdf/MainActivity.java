@@ -87,19 +87,30 @@ public class MainActivity extends Activity {
     }
     private void compare() {
         if (root == null || web == null || isFinishing()) return;
-        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
-            String[] n = r == null ? new String[0] : r.replace("\"", "").split(" "); if (n.length != 3 || isFinishing()) return; WindowInsets i = root.getRootWindowInsets();
+        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-3),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
+            String[] n = r == null ? new String[0] : r.replace("\"", "").split(" "); if (n.length != 4 || isFinishing()) return; WindowInsets i = root.getRootWindowInsets();
             if (i != null) fill(i, n[0].equals("1")); // nobody is typing, so there is no keyboard to make room for
             View all = getWindow().getDecorView(); if (all.getHeight() - root.getHeight() > 8 || root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - web.getHeight() > 8) { all.requestLayout(); root.requestLayout(); web.requestLayout(); }
             if (web.isLayoutRequested() || web.getHeight() == 0) return; float a, b; try { a = Float.parseFloat(n[1]); b = Float.parseFloat(n[2]); } catch (NumberFormatException e) { return; }
-            if (Math.abs(a - web.getHeight()) < 9 && Math.abs(b - web.getHeight()) < 9) { nudges = 0; seen = ""; return; }
+            if (Math.abs(a - web.getHeight()) < 9 && Math.abs(b - web.getHeight()) < 9) { seen = ""; if (n[3].equals("1")) nudges = 0; else painted(); return; }
             String now = web.getHeight() + " " + n[1] + " " + n[2]; if (!now.equals(seen)) { seen = now; root.removeCallbacks(check); root.postDelayed(check, 450); return; } // it may still be on its way
-            if (nudges++ < 4) nudge(nudges > 2);
+            android.util.Log.i("insula", "FIT the page has another height: " + now); if (nudges++ < 4) nudge(nudges > 2);
         } });
     }
+    /** The heights agree, but the page may still not have been drawn down there: that part of the screen is then pure black, which the app never uses. */
+    private void painted() {
+        final int h = web.getHeight(), w = web.getWidth(), strip = h / 12; if (w < 50 || strip < 20 || !hasWindowFocus()) return; int[] at = new int[2]; web.getLocationInWindow(at);
+        final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(12, 6, android.graphics.Bitmap.Config.ARGB_8888);
+        try { PixelCopy.request(getWindow(), new android.graphics.Rect(at[0], at[1] + h - strip, at[0] + w, at[1] + h), b, new PixelCopy.OnPixelCopyFinishedListener() { @Override public void onPixelCopyFinished(int r) {
+            if (r != PixelCopy.SUCCESS || isFinishing()) return; int[] c = new int[72]; b.getPixels(c, 0, 12, 0, 0, 12, 6); b.recycle(); for (int x : c) if ((x >> 16 & 255) + (x >> 8 & 255) + (x & 255) > 9) { nudges = 0; return; }
+            android.util.Log.i("insula", "FIT the bottom of the page is not drawn"); if (nudges++ < 4) nudge(nudges > 2);
+        } }, new Handler(Looper.getMainLooper())); } catch (IllegalArgumentException e) { }
+    }
+    /** For the test on a virtual phone: leaves out the bottom of the screen, or covers it in black, as some phones did. */
+    private View cover; private void spoil(boolean black) { if (!black) { root.setPadding(root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(), 600); return; } cover = new View(this); cover.setBackgroundColor(0xff000000); root.addView(cover, new FrameLayout.LayoutParams(-1, 600, Gravity.BOTTOM)); }
     /** Makes the page measure itself again: one point shorter for a moment, and if that is not enough, taken off the screen and put back. */
     private void nudge(final boolean hard) {
-        final FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) web.getLayoutParams(); p.bottomMargin = 2; web.setLayoutParams(p); if (hard) web.setVisibility(View.INVISIBLE);
+        final FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) web.getLayoutParams(); p.bottomMargin = 2; web.setLayoutParams(p); if (hard) { web.setVisibility(View.INVISIBLE); if (cover != null) { root.removeView(cover); cover = null; } }
         root.postDelayed(new Runnable() { @Override public void run() { p.bottomMargin = 0; web.setLayoutParams(p); web.setVisibility(View.VISIBLE); web.invalidate(); settle(); } }, 60);
     }
     /** Android 11 and later say how much room each thing takes. In its own class, because older phones do not have these names. */
@@ -107,7 +118,7 @@ public class MainActivity extends Activity {
         static int[] of(WindowInsets i, boolean keys) { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); int k = keys && i.isVisible(WindowInsets.Type.ime()) ? i.getInsets(WindowInsets.Type.ime()).bottom : 0; return new int[]{b.left, b.top, b.right, Math.max(b.bottom, k)}; }
         static WindowInsets none(WindowInsets i) { android.graphics.Insets z = android.graphics.Insets.NONE; return new WindowInsets.Builder(i).setInsets(WindowInsets.Type.systemBars(), z).setInsets(WindowInsets.Type.displayCutout(), z).setInsets(WindowInsets.Type.ime(), z).setVisible(WindowInsets.Type.ime(), false).setDisplayCutout(null).build(); }
     }
-    private void again() { if (root == null) return; nudges = 0; root.requestApplyInsets(); settle(); }
+    private void again() { if (root == null) return; nudges = 0; seen = ""; root.requestApplyInsets(); settle(); }
     @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) again(); }
     @Override protected void onResume() { super.onResume(); again(); }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); again(); }
@@ -196,7 +207,7 @@ public class MainActivity extends Activity {
 
     /** What the shared app may ask of the phone. */
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
+        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
         @JavascriptInterface public void begin(String id, String name) throws IOException { File f = new File(getCacheDir(), "part" + System.nanoTime()); new FileOutputStream(f).close(); parts.put(id, f); names.put(id, safe(name)); }
         @JavascriptInterface public void chunk(String id, String b64) throws IOException { FileOutputStream o = new FileOutputStream(parts.get(id), true); o.write(Base64.decode(b64, Base64.NO_WRAP)); o.close(); }
         @JavascriptInterface public void finish(final String id, String path) { runOnUiThread(new Runnable() { @Override public void run() {
