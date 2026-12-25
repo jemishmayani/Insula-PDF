@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) { return choose(cb, p); }
             @Override public android.graphics.Bitmap getDefaultVideoPoster() { return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888); }
             // The built-in document scanner: the camera only, and only for the app's own page.
-            @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(new Runnable() { @Override public void run() {
+            @Override public void onPermissionRequest(final PermissionRequest r) { android.util.Log.i("INSCAM", "asked " + r.getOrigin() + " " + Arrays.toString(r.getResources()) + " have " + checkSelfPermission(android.Manifest.permission.CAMERA)); runOnUiThread(new Runnable() { @Override public void run() {
                 if (!r.getOrigin().toString().startsWith("https://insula.app") || !Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { r.deny(); return; }
                 if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else { camera = r; requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAMERA); }
             } }); }
