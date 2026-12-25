@@ -135,7 +135,7 @@ export const MARKS = { tick: [[.08, .55], [.38, .85], [.94, .14]], cross: [[[.12
 export function shapes(a) {
   const st = { stroke: a.color, w: a.width ?? 1.5, op: a.opacity ?? 1, dash: dashOf(a) }, fill = a.fill || null, both = d => fill && (a.fo ?? 1) < 1 ? [{ k: 'path', d, fill, op: st.op * a.fo }, { k: 'path', d, ...st }] : [{ k: 'path', d, ...st, fill }];
   switch (a.type) {
-    case 'hl': return a.quads.map(q => ({ k: 'path', d: poly(quadPoly(q), true), fill: a.color, op: a.opacity ?? 1, mult: true }));
+    case 'hl': return joinQuads(a.quads).map(q => ({ k: 'path', d: poly(quadPoly(q), true), fill: a.color, op: a.opacity ?? 1, mult: true }));
     case 'ul': return a.quads.map(q => { const h = Math.hypot(q[0] - q[4], q[1] - q[5]), t = .06; return { k: 'path', d: [['M', q[4] + (q[0] - q[4]) * t, q[5] + (q[1] - q[5]) * t], ['L', q[6] + (q[2] - q[6]) * t, q[7] + (q[3] - q[7]) * t]], stroke: a.color, w: Math.max(.8, h * .07), op: a.opacity ?? 1 }; });
     case 'so': return a.quads.map(q => { const h = Math.hypot(q[0] - q[4], q[1] - q[5]), t = .42; return { k: 'path', d: [['M', q[4] + (q[0] - q[4]) * t, q[5] + (q[1] - q[5]) * t], ['L', q[6] + (q[2] - q[6]) * t, q[7] + (q[3] - q[7]) * t]], stroke: a.color, w: Math.max(.8, h * .07), op: a.opacity ?? 1 }; });
     case 'sq': return a.quads.map(q => { const L = Math.hypot(q[6] - q[4], q[7] - q[5]), n = Math.max(2, Math.round(L / 2.4)), d = []; for (let i = 0; i <= n; i++) { const t = i / n, u = i % 2 ? .1 : 0; d.push([i ? 'L' : 'M', q[4] + (q[6] - q[4]) * t + (q[0] - q[4]) * u, q[5] + (q[7] - q[5]) * t + (q[1] - q[5]) * u]); } return { k: 'path', d, stroke: a.color, w: .9, op: a.opacity ?? 1 }; });
@@ -218,3 +218,5 @@ export function recognise(pts) {
   if (r > .36 && r < .62) { const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], A = p.reduce((m, q) => dist(q, c) > dist(m, c) ? q : m), B = p.reduce((m, q) => dist(q, A) > dist(m, A) ? q : m), n = q => Math.abs((B[0] - A[0]) * (A[1] - q[1]) - (A[0] - q[0]) * (B[1] - A[1])); return { type: 'polygon', pts: [A, B, p.reduce((m, q) => n(q) > n(m) ? q : m)] }; }
   return null;
 }
+// Joins pieces of a highlight that sit side by side on one line, such as a row of dots.
+export function joinQuads(l) { const o = []; for (const q of l) { const a = o.at(-1); if (a) { const h = dist([a[0], a[1]], [a[4], a[5]]) || 1, h2 = dist([q[0], q[1]], [q[4], q[5]]), n = dist([a[4], a[5]], [a[6], a[7]]) || 1, ux = (a[6] - a[4]) / n, uy = (a[7] - a[5]) / n, dx = q[4] - a[6], dy = q[5] - a[7], along = dx * ux + dy * uy, off = Math.abs(dy * ux - dx * uy); if (off < h * .25 && along > -h && along < h * 1.6 && Math.abs(h - h2) < h * .35) { a[2] = q[2]; a[3] = q[3]; a[6] = q[6]; a[7] = q[7]; continue; } } o.push([...q]); } return o; }

@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+Delete for a selected area, and much lighter drawing, selecting and scrolling. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.2.0
 
-E-books, tables, pictures, QR codes and symbols, selecting an area in any shape, pens and tablets, new arrows and shapes, a switcher for open files, and larger icons. See [the release notes](docs/RELEASE_NOTES.md).
+E-books, tables, pictures, QR codes and symbols, selecting an area in any shape, pens and tablets, new arrows and shapes, a switcher for open files, and larger icons. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.2.0).
 
 ## 1.1.0
 

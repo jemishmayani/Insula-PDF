@@ -61,23 +61,31 @@ export const Z = () => S.zoom * 96 / 72;
 
 /* pages on screen */
 const small = matchMedia('(pointer:coarse)').matches;
-const io = new IntersectionObserver(es => es.forEach(e => { e.target._near = e.isIntersecting; if (e.isIntersecting) queue(e.target); else drop(e.target); }), { root: $('#view'), rootMargin: '1100px 200px' });
+const io = new IntersectionObserver(es => es.forEach(e => { e.target._near = e.isIntersecting; if (e.isIntersecting) { if (e.target._stale !== false) drawPage(e.target); queue(e.target); } else drop(e.target); }), { root: $('#view'), rootMargin: small ? '1500px 200px' : '1100px 200px' });
 let q = [], working = 0; const queue = el => { if (!q.includes(el)) q.push(el); pump(); };
 async function pump() { while (working < (small ? 1 : 2) && q.length) { const mid = $('#view').scrollTop + innerHeight / 3; q.sort((a, b) => Math.abs(a.offsetTop - mid) - Math.abs(b.offsetTop - mid)); const el = q.shift(); if (!el.isConnected || !el._near) continue; if (Date.now() - moved < 110 && (el.offsetTop > $('#view').scrollTop + innerHeight || el.offsetTop + el.offsetHeight < $('#view').scrollTop)) { q.unshift(el); clearTimeout(pump.t); pump.t = setTimeout(pump, 120); return; } working++; render(el).catch(e => { if (e?.name !== 'RenderingCancelledException') console.error(e); }).finally(() => { working--; pump(); }); } }
-function drop(el) { el._task?.cancel(); el._key = null; el.querySelectorAll('canvas,.tlw,.flds').forEach(n => { if (n.tagName === 'CANVAS') n.width = n.height = 0; n.remove(); }); }
+// A page that scrolls away leaves a small picture of itself, so coming back never shows a blank sheet.
+const tiny = (el, c) => { if (el.querySelector('.pv')) return; const v = document.createElement('canvas'); v.className = 'pv'; v.width = 200; v.height = Math.max(1, Math.round(200 * c.height / c.width)); v.getContext('2d', { alpha: false }).drawImage(c, 0, 0, v.width, v.height); v._base = el._base; el.prepend(v); };
+function drop(el) { el._task?.cancel(); el._key = null; const c = el.querySelector('canvas:not(.pv)'); if (c?.width && el.isConnected) tiny(el, c); el.querySelectorAll('canvas:not(.pv),.tlw,.flds').forEach(n => { if (n.tagName === 'CANVAS') n.width = n.height = 0; n.remove(); }); }
+// While nothing else is going on, small pictures of the pages ahead are made too.
+let idle = 0; const ahead = () => { clearTimeout(idle); idle = setTimeout(async () => {
+  const d = S.cur, l = [...$('#pages').children]; if (!d || working || q.length || S.live || $('#view').hidden || Date.now() - moved < 500) { if (d) ahead(); return; }
+  const el = l.map((e, i) => [Math.abs(i - d.page), e]).filter(([n, e]) => n < 9 && !e.querySelector('canvas')).sort((a, b) => a[0] - b[0])[0]?.[1]; if (!el) return; const g = geo(el._p), b = [el._p.sid, el._p.idx, g.R, el._p.crop].join(), c = document.createElement('canvas'); c.className = 'pv'; c.width = 200; c.height = Math.max(1, Math.round(200 * g.h / g.w)); c._base = b;
+  try { working++; await g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(200 / g.w), annotationMode: 1 }).promise; if (el.isConnected && !el.querySelector('canvas')) el.prepend(c); } catch { return; } finally { working--; pump(); } ahead();
+}, 260); };
 export function layout() {
   const box = $('#pages'), d = S.cur; if (!d) { box.replaceChildren(); return; } const z = Z(), have = new Map([...box.children].map(e => [e.dataset.p, e])); box.className = (S.two && !S.single ? 'two' : '') + (S.two === 2 ? ' cover' : '');
   const list = S.single ? d.st.pages.slice(d.page, d.page + 1) : d.st.pages;
-  const els = list.map(p => { let e = have.get(p.id); if (!e) { e = document.createElement('div'); e.className = 'pg'; e.dataset.p = p.id; e.innerHTML = '<svg class="mu"></svg><svg class="an"></svg>'; } const g = geo(p); e._p = p; e.style.width = g.w * z + 'px'; e.style.height = g.h * z + 'px'; return e; });
+  const els = list.map(p => { let e = have.get(p.id); if (!e) { e = document.createElement('div'); e.className = 'pg'; e.dataset.p = p.id; e.innerHTML = '<svg class="mu"></svg><svg class="an"></svg><svg class="lv"></svg>'; } const g = geo(p); e._p = p; e.style.width = g.w * z + 'px'; e.style.height = g.h * z + 'px'; return e; });
   for (const e of box.children) if (!els.includes(e)) { io.unobserve(e); drop(e); } const same = box.children.length === els.length && els.every((e, i) => box.children[i] === e); if (!same) box.replaceChildren(...els); for (const e of els) { io.observe(e); if (e._near) queue(e); } drawAll(); bus.chrome?.();
 }
 
 async function render(el) {
-  const p = el._p, d = S.cur, g = geo(p), z = Z(), key = [p.sid, p.idx, g.R, p.crop, z.toFixed(4), devicePixelRatio].join(); if (el._key === key) return; const base = [p.sid, p.idx, g.R, p.crop].join(), swap = el._base !== base; el._key = key; el._base = base;
+  const p = el._p, d = S.cur, g = geo(p), z = Z(), key = [p.sid, p.idx, g.R, p.crop, z.toFixed(4), devicePixelRatio].join(); if (el._key === key) return; const base = [p.sid, p.idx, g.R, p.crop].join(), swap = el._base !== base; el._key = key; el._base = base; { const v = el.querySelector('.pv'); if (v && v._base !== base) v.remove(); }
   let r = Math.max(1, devicePixelRatio || 1); const cap = small ? 9e6 : 24e6; if (g.w * g.h * z * z * r * r > cap) r = Math.sqrt(cap / (g.w * g.h * z * z));
   el._task?.cancel(); const c = document.createElement('canvas'); c.width = Math.ceil(g.w * z * r); c.height = Math.ceil(g.h * z * r); const task = el._task = g.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: g.vp(z * r), annotationMode: 2 });
   try { await task.promise; } catch (e) { if (el._key === key) el._key = null; throw e; } if (el._key !== key || d !== S.cur) return;
-  el.querySelector('canvas')?.remove(); el.prepend(c); await calm(); if (el._key !== key) return; if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
+  el.querySelector('canvas:not(.pv)')?.remove(); el.prepend(c); { const v = el.querySelector('.pv'); if (v) el.prepend(v); } ahead(); await calm(); if (el._key !== key) return; if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el, true); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
 }
 function sizeText(el, z) { const w = el.querySelector('.tlw'); if (!w) return; const g = geo(el._p); w.style.cssText = `left:${-g.x * z}px;top:${-g.y * z}px;width:${g.fw * z}px;height:${g.fh * z}px;--scale-factor:${z}`; }
 async function texts(el, g, z) { el.querySelector('.tlw')?.remove(); const w = document.createElement('div'), t = document.createElement('div'); w.className = 'tlw'; t.className = 'textLayer'; w.append(t); el.append(w); sizeText(el, z); const v = g.pg.getViewport({ scale: z, rotation: g.R }); await new pdfjs.TextLayer({ textContentSource: g.pg.streamTextContent(), container: t, viewport: v }).render(); if (g.R % 180) { t.style.width = g.fh * z + 'px'; t.style.height = g.fw * z + 'px'; t.style.inset = '0 auto auto 0'; } else { t.style.width = t.style.height = ''; } }
@@ -105,27 +113,29 @@ export async function goDest(dest, sid = S.cur.st.primary) { const pdf = S.cur.s
 export async function goSourceId(sid) { return sid; }
 
 /* drawing layer */
-export const drawAll = () => { $$('#pages .pg').forEach(drawPage); bus.placeProps?.(); };
+export const drawAll = () => { $$('#pages .pg').forEach(e => drawPage(e)); bus.placeProps?.(); };
+const put = (svg, h) => { if (svg._h !== h) { svg._h = h; svg.innerHTML = h; } }, box0 = (svg, g) => { const v = `0 0 ${g.w} ${g.h}`; if (svg._v !== v) { svg._v = v; svg.setAttribute('viewBox', v); } };
 const HS = [['nw', 0, 0], ['n', .5, 0], ['ne', 1, 0], ['e', 1, .5], ['se', 1, 1], ['s', .5, 1], ['sw', 0, 1], ['w', 0, .5]];
 export const frame = a => isBox(a) ? a : a.paths ? (b => ({ x: b[0], y: b[1], w: Math.max(1, b[2] - b[0]), h: Math.max(1, b[3] - b[1]), rot: 0 }))(boundsOf(a.paths.flat())) : null;
 // Highlighter ink lives in its own layer so it can darken the page like real ink does.
 const MU = a => a.type === 'hl' || a.type === 'marker';
-export function annSvg(p, d = S.cur, hit, mu) {
-  let top = false; const low = new Set(); for (const a of d.st.annots.concat(S.live?.add || [])) if (a.page === p.id) { if (a.content && !a.under) top = true; else if (MU(a) && !top) low.add(a.id); } // a highlight over added content has to sit above it
-  return d.st.annots.concat(S.live?.add || []).filter(a => a.page === p.id && a.id !== S.editing && (hit || low.has(a.id) === !!mu)).map(a0 => { const a = S.live?.map?.[a0.id] || a0, l = shapes(a); let h = ''; if (hit) { if (a.quads) h = a.quads.map(q => `<path class="hitf" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (isBox(a) && ['text', 'callout', 'note', 'stamp', 'img', 'mark', 'field', 'link', 'redact', 'white', 'table'].includes(a.type)) h = `<path class="hitf" d="M${corners(a).map(c => c.join(' ')).join('L')}Z"/>`; else h = l.filter(s => s.k === 'path').map(s => `<path class="hit" stroke-width="${Math.max(9, (s.w || 1) + 6)}" d="${s.d.map(c => c[0] + c.slice(1).join(' ')).join('')}"/>`).join(''); } return `<g data-id="${a.id}">${hit && low.has(a.id) ? '' : toSvg(l, d.imgs)}${h}</g>`; }).join('');
+export function annSvg(p, d = S.cur, hit, mu, skip) {
+  let top = false; const low = new Set(); for (const a of d.st.annots) if (a.page === p.id) { if (a.content && !a.under) top = true; else if (MU(a) && !top) low.add(a.id); } // a highlight over added content has to sit above it
+  return d.st.annots.filter(a => a.page === p.id && a.id !== S.editing && !skip?.[a.id] && (hit || low.has(a.id) === !!mu)).map(a => { const l = shapes(a); let h = ''; if (hit) { if (a.quads) h = a.quads.map(q => `<path class="hitf" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (isBox(a) && ['text', 'callout', 'note', 'stamp', 'img', 'mark', 'field', 'link', 'redact', 'white', 'table'].includes(a.type)) h = `<path class="hitf" d="M${corners(a).map(c => c.join(' ')).join('L')}Z"/>`; else h = l.filter(s => s.k === 'path').map(s => `<path class="hit" stroke-width="${Math.max(9, (s.w || 1) + 6)}" d="${s.d.map(c => c[0] + c.slice(1).join(' ')).join('')}"/>`).join(''); } return `<g data-id="${a.id}">${hit && low.has(a.id) ? '' : toSvg(l, d.imgs)}${h}</g>`; }).join('');
 }
-export function drawPage(el) {
-  const p = el._p; if (!p || !S.cur?.src[p.sid]) return; const g = geo(p), svg = el.querySelector('svg.an'), z = Z(), r = (small ? 9 : 5) / z; svg.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`); let o = annSvg(p, S.cur, true);
+// Three layers: highlighter ink, the marks, and on top what changes while a finger or pen is down. Only the top one is redrawn during a drag, and pages out of sight wait until they come near.
+export function drawPage(el, now) {
+  const p = el._p; if (!p || !S.cur?.src[p.sid]) return; if (!el._near && !now) { el._stale = true; return; } el._stale = false; const L = S.live, map = L?.map; let t = ''; const g = geo(p), svg = el.querySelector('svg.an'), z = Z(), r = (small ? 9 : 5) / z; const lv = el.querySelector('svg.lv'), mu = el.querySelector('svg.mu'); for (const v of [svg, lv, mu]) box0(v, g); let o = annSvg(p, S.cur, true, false, map);
+  const fresh = [...Object.values(map || {}), ...(L?.add || [])].filter(a => a.page === p.id && a.id !== S.editing), dark = fresh.length > 0 && fresh.every(MU); t += fresh.map(a => toSvg(shapes(a), S.cur.imgs)).join('');
   const F = S.find; if (F) o += F.hits.map((h, i) => h.page === p.id ? h.quads.map(q => `<path class="fnd${i === F.i ? ' on' : ''}" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('') : '').join('');
   if (S.spoken?.page === p.id) o += S.spoken.quads.map(q => `<path class="spk" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('');
-  if (S.live?.boxes?.[p.id]) o += S.live.boxes[p.id];
-  if (S.area?.page === p.id && !S.live) o += `<path class="area" d="M${S.area.pts.map(c => c.join(' ')).join('L')}Z"/>`;
+  if (L?.boxes?.[p.id]) t += L.boxes[p.id];
+  if (S.area?.page === p.id && !L) t += `<path class="area" d="M${S.area.pts.map(c => c.join(' ')).join('L')}Z"/>`;
   for (const id of S.sel) { const a = S.live?.map?.[id] || getA(id); if (!a || a.page !== p.id || S.editing === id) continue; const f = frame(a), H = (k, x, y, c = 'pointer') => `<circle class="h" data-h="${k}" data-for="${id}" cx="${x}" cy="${y}" r="${r}" stroke-width="${1.4 / z}" style="cursor:${c}"/>`;
-    if (f) { o += `<path class="sbox" d="M${corners(f).map(c => c.join(' ')).join('L')}Z"/>`; if (S.sel.length === 1 && a.type !== 'note') { for (const [k, u, v] of HS) if (a.type !== 'mark' || k.length === 2) o += H(k, ...boxPt(f, u * f.w, v * f.h), 'nwse-resize'); if (isBox(a)) o += H('rot', ...boxPt(f, f.w / 2, -22 / z), 'grab'); if (a.tip) o += H('tip', a.tip[0], a.tip[1], 'move'); } }
-    else if (a.pts && S.sel.length === 1) { a.pts.forEach((c, i) => o += H('p' + i, c[0], c[1], 'move')); if (a.type === 'line') { const b = bendPt(a); o += H('bend', b[0], b[1], 'move').replace('class="h"', 'class="h hb"'); } } else if (a.quads) o += a.quads.map(q => `<path class="sbox" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (a.pts) { const b = boundsOf(a.pts); o += `<path class="sbox" d="M${b[0]} ${b[1]}H${b[2]}V${b[3]}H${b[0]}Z"/>`; } }
+    if (f) { t += `<path class="sbox" d="M${corners(f).map(c => c.join(' ')).join('L')}Z"/>`; if (S.sel.length === 1 && a.type !== 'note') { for (const [k, u, v] of HS) if (a.type !== 'mark' || k.length === 2) t += H(k, ...boxPt(f, u * f.w, v * f.h), 'nwse-resize'); if (isBox(a)) t += H('rot', ...boxPt(f, f.w / 2, -22 / z), 'grab'); if (a.tip) t += H('tip', a.tip[0], a.tip[1], 'move'); } }
+    else if (a.pts && S.sel.length === 1) { a.pts.forEach((c, i) => t += H('p' + i, c[0], c[1], 'move')); if (a.type === 'line') { const b = bendPt(a); t += H('bend', b[0], b[1], 'move').replace('class="h"', 'class="h hb"'); } } else if (a.quads) t += a.quads.map(q => `<path class="sbox" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join(''); else if (a.pts) { const b = boundsOf(a.pts); t += `<path class="sbox" d="M${b[0]} ${b[1]}H${b[2]}V${b[3]}H${b[0]}Z"/>`; } }
   if (S.etext?.[p.id] && S.tool === 'etext') o += S.etext[p.id].map((q, i) => `<path class="lbox" data-l="${i}" d="M${quadPoly(q).map(c => c.join(' ')).join('L')}Z"/>`).join('');
-  const mu = el.querySelector('svg.mu'); mu.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`); const ink = annSvg(p, S.cur, false, true); mu.style.display = ink ? '' : 'none'; mu.innerHTML = ink && `<g transform="matrix(${g.M.join(' ')})">${ink}</g>`;
-  svg.innerHTML = `<g transform="matrix(${g.M.join(' ')})">${o}</g>`;
+  const M = `<g transform="matrix(${g.M.join(' ')})">`, ink = annSvg(p, S.cur, false, true, map); mu.style.display = ink ? '' : 'none'; put(mu, ink && M + ink + '</g>'); put(svg, o && M + o + '</g>'); lv.style.display = t ? '' : 'none'; lv.classList.toggle('dark', dark); put(lv, t && M + t + '</g>');
 }
 
 /* zoom and navigation */

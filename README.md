@@ -23,7 +23,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 
 - **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
 - **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too
-- **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
+- **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy, delete or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
 - **Contents:** make or change the table of contents by hand, or let Insula find the headings
 - **Pages:** reorder, rotate, delete, duplicate, extract, split, merge, insert, and remove blank pages
 - **Fill and sign:** fill in forms, make form fields, and draw, type or photograph a signature. Sign with a certificate file, or on Windows with a certificate or USB token, and check the signatures in a file
