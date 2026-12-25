@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the app on the connected (virtual) phone, opens it, and takes pictures.
-mkdir -p tests/out; adb install -r dist/Insula-PDF-Android.apk || { echo "::error::android: install failed"; exit 1; }
+mkdir -p tests/out; adb install -r dist/Insula-PDF-*-Android.apk || { echo "::error::android: install failed"; exit 1; }
 A=com.insula.pdf/.MainActivity; pic() { adb exec-out screencap -p > "tests/out/android-$1.png"; }
 adb logcat -c; adb shell am start -W -n $A; sleep 25; pic home
 adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez guide true; sleep 25; pic pdf
@@ -12,6 +12,7 @@ adb logcat -d > /tmp/log.txt; grep -E "chromium|AndroidRuntime|insula" /tmp/log.
 R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || ! adb shell pidof com.insula.pdf > /dev/null; then echo "::error::android: the app crashed: $(grep -A4 'FATAL EXCEPTION' /tmp/log.txt | tr '\n' ' ' | cut -c1-600)"; exit 1; fi
 case "$R" in *"pages=3"*"Test page 2 Foot 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
+case "$R" in *"words=480/480"*"heads=Chapter 1@"*"Chapter 3@"*) ;; *) echo "::error::android: drawing a book lost something: $R"; exit 1;; esac
 /usr/bin/python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
 import subprocess,sys
 from PIL import Image

@@ -16,7 +16,7 @@ struct WebScreen: UIViewRepresentable {
 }
 
 /// Shows the shared app from the bundle and connects it to files, sharing and printing.
-final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate {
+final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate, UIPencilInteractionDelegate {
     private(set) lazy var web: WKWebView = {
         let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(self, forURLScheme: "insula")
@@ -28,6 +28,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         w.isOpaque = false
         w.backgroundColor = UIColor(red: 0.051, green: 0.067, blue: 0.078, alpha: 1)
         w.load(URLRequest(url: URL(string: "insula://app/index.html")!))
+        let p = UIPencilInteraction(); p.delegate = self; w.addInteraction(p) // Apple Pencil: a double tap swaps pen and eraser
         return w
     }()
     private let www = Bundle.main.resourceURL!.appendingPathComponent("src").standardizedFileURL
@@ -46,6 +47,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
     func webView(_ v: WKWebView, stop t: WKURLSchemeTask) {}
     func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler d: @escaping (WKNavigationActionPolicy) -> Void) { d(["insula", "blob", "about"].contains(a.request.url?.scheme ?? "") ? .allow : .cancel) }
 
+    func pencilInteractionDidTap(_ i: UIPencilInteraction) { web.evaluateJavaScript("insulaMenu('pentoggle')") }
     func take(_ u: URL) { waiting.append(u); if ready { flush() } }
     private func flush() {
         for u in waiting {
@@ -98,7 +100,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         sheetDone = { [weak self] in
             guard let self = self else { return }
             let r = UIPrintPageRenderer(); r.addPrintFormatter(v.viewPrintFormatter(), startingAtPageAt: 0)
-            let page = CGRect(x: 0, y: 0, width: w, height: h); r.setValue(page, forKey: "paperRect"); r.setValue(page, forKey: "printableRect")
+            let page = CGRect(x: 0, y: 0, width: w, height: h), inner = page.insetBy(dx: (m["mx"] as? Double) ?? 0, dy: (m["my"] as? Double) ?? 0); r.setValue(page, forKey: "paperRect"); r.setValue(inner, forKey: "printableRect")
             let out = NSMutableData(); UIGraphicsBeginPDFContextToData(out, page, nil); r.prepare(forDrawingPages: NSRange(location: 0, length: r.numberOfPages))
             for i in 0..<r.numberOfPages { UIGraphicsBeginPDFPage(); r.drawPage(at: i, in: page) }
             UIGraphicsEndPDFContext(); v.removeFromSuperview(); self.sheet = nil

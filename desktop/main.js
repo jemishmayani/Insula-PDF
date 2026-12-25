@@ -1,12 +1,12 @@
 // Insula PDF for Windows, macOS and Linux. The window shows the shared app; this file handles the disk, menus and printing.
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { execFile } = require('node:child_process');
-const SRC = path.join(__dirname, '..', 'src'), isPdf = p => /\.pdf$/i.test(p);
+const SRC = path.join(__dirname, '..', 'src'), isPdf = p => /\.pdf$/i.test(p), opens = p => /\.(pdf|epub|mobi|azw3?|fb2|fbz|cbz)$/i.test(p);
 // Stop the browser engine's own update checks. The only connection this app makes is the version check, when the person asks for it.
 for (const s of ['disable-component-update', 'disable-background-networking', 'disable-domain-reliability', 'no-pings', 'disable-sync']) app.commandLine.appendSwitch(s);
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 if (process.env.INSULA_DATA) app.setPath('userData', process.env.INSULA_DATA);
-let win = null, ready = false, dirty = false, queue = process.argv.slice(1).filter(a => isPdf(a) && fs.existsSync(a));
+let win = null, ready = false, dirty = false, queue = process.argv.slice(1).filter(a => opens(a) && fs.existsSync(a));
 // Only files the person opened or saved here may be overwritten without asking again.
 const listFile = () => path.join(app.getPath('userData'), 'files.json'); let known = new Set();
 const remember = p => { known.delete(p); known.add(p); if (known.size > 200) known = new Set([...known].slice(-200)); fs.promises.writeFile(listFile(), JSON.stringify([...known])).catch(() => { }); app.addRecentDocument(p); };
@@ -16,7 +16,7 @@ const give = paths => { if (ready) send(paths); else queue.push(...paths); if (w
 async function atomic(p, data) { const t = `${p}.${process.pid}.tmp`; try { await fs.promises.writeFile(t, data); await fs.promises.rename(t, p); } catch (e) { await fs.promises.rm(t, { force: true }).catch(() => { }); if (['EPERM', 'EACCES', 'EBUSY', 'EXDEV'].includes(e.code)) await fs.promises.writeFile(p, data); else throw e; } }
 
 if (!app.requestSingleInstanceLock()) app.quit(); else {
-  app.on('second-instance', (_, argv, cwd) => give(argv.slice(1).filter(isPdf).map(a => path.resolve(cwd, a)).filter(p => fs.existsSync(p))));
+  app.on('second-instance', (_, argv, cwd) => give(argv.slice(1).filter(opens).map(a => path.resolve(cwd, a)).filter(p => fs.existsSync(p))));
   app.on('open-file', (e, p) => { e.preventDefault(); give([p]); });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
@@ -38,12 +38,12 @@ function create() {
     { label: 'File', submenu: [c('Open…', 'open', 'CmdOrCtrl+O'), c('New blank PDF', 'blank'), { type: 'separator' }, c('Save', 'save', 'CmdOrCtrl+S'), c('Save as…', 'saveas', 'CmdOrCtrl+Shift+S'), { type: 'separator' }, c('Print…', 'print', 'CmdOrCtrl+P'), c('File details', 'info'), { type: 'separator' }, c('Close file', 'close', 'CmdOrCtrl+W'), mac ? { type: 'separator' } : { role: 'quit' }] },
     { label: 'Edit', submenu: [c('Undo', 'undo', 'CmdOrCtrl+Z'), c('Redo', 'redo', 'CmdOrCtrl+Y'), { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { type: 'separator' }, c('Find', 'find', 'CmdOrCtrl+F'), c('Find and replace', 'replace')] },
     { label: 'View', submenu: [c('Present', 'show', 'F5'), c('Two pages', 'two'), c('Page tint', 'night'), c('Reading view', 'reader'), c('Light or dark', 'theme'), { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: 'Tools', submenu: [c('All commands', 'cmd', 'CmdOrCtrl+K'), { type: 'separator' }, c('Office file to PDF', 'off2pdf'), c('Many files at once', 'batch'), c('Merge PDFs', 'merge'), c('Compare', 'compare'), c('Recognise text', 'ocr'), c('Compress', 'compress'), c('Set password', 'pass'), c('Sign with a certificate', 'dsign'), c('Check signatures', 'sigs'), { type: 'separator' }, c('Settings', 'settings')] },
+    { label: 'Tools', submenu: [c('All commands', 'cmd', 'CmdOrCtrl+K'), { type: 'separator' }, c('Office file to PDF', 'off2pdf'), c('Many files at once', 'batch'), c('Open files', 'files'), c('Book text', 'booktext'), c('Merge PDFs', 'merge'), c('Compare', 'compare'), c('Recognise text', 'ocr'), c('Compress', 'compress'), c('Set password', 'pass'), c('Sign with a certificate', 'dsign'), c('Check signatures', 'sigs'), { type: 'separator' }, c('Settings', 'settings')] },
     { label: 'Help', submenu: [c('Open the guide', 'guide'), c('Keyboard shortcuts', 'keys')] }]));
   if (!mac) { win.setAutoHideMenuBar(true); win.setMenuBarVisibility(false); }
 }
 const mine = e => { if (!e.senderFrame?.url.startsWith('app://insula/')) throw new Error('refused'); };
-const KIND = [['PDF', ['pdf']], ['Word, Excel and PowerPoint', ['docx', 'xlsx', 'pptx', 'csv', 'doc', 'xls', 'ppt', 'docm', 'xlsm', 'pptm', 'ppsx', 'odt', 'ods', 'odp', 'rtf']], ['Pictures', ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']], ['Text', ['txt', 'md']], ['Certificates', ['p12', 'pfx']]];
+const KIND = [['PDF', ['pdf']], ['Word, Excel and PowerPoint', ['docx', 'xlsx', 'pptx', 'csv', 'doc', 'xls', 'ppt', 'docm', 'xlsm', 'pptm', 'ppsx', 'odt', 'ods', 'odp', 'rtf']], ['E-books', ['epub', 'mobi', 'azw3', 'azw', 'prc', 'fb2', 'fbz', 'cbz', 'html', 'htm']], ['Pictures', ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']], ['Text', ['txt', 'md']], ['Certificates', ['p12', 'pfx']]];
 ipcMain.handle('open', async (e, accept, multiple) => { mine(e); const a = String(accept), has = x => new RegExp(`\\.${x}(,|$)`).test(a), l = KIND.filter(([n, x]) => x.some(has) || (n === 'Pictures' && /image\//.test(a))).map(([name, extensions]) => ({ name, extensions })); if (l.length > 1) l.unshift({ name: 'All of these', extensions: l.flatMap(x => x.extensions) }); const r = await dialog.showOpenDialog(win, { properties: ['openFile', ...(multiple ? ['multiSelections'] : [])], filters: l }); return r.canceled ? [] : Promise.all(r.filePaths.map(load)); });
 ipcMain.handle('save', async (e, name, data, where) => {
   mine(e); let p = where && known.has(where) ? where : null;

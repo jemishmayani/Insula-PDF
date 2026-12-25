@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/logo.svg" width="112" alt="Insula PDF logo: a gold pen nib"></p>
 <h1 align="center">Insula PDF</h1>
-<p align="center">Read, mark up, edit, sign, protect and convert PDFs on Windows, macOS, Linux and Android. Your files stay on your device.</p>
+<p align="center">Read, mark up, edit, sign, protect and convert PDFs, and read e-books, on Windows, macOS, Linux and Android. Your files stay on your device.</p>
 <p align="center"><a href="https://github.com/jemishmayani/Insula-PDF/actions/workflows/build.yml"><img src="https://github.com/jemishmayani/Insula-PDF/actions/workflows/build.yml/badge.svg" alt="Build and test"></a></p>
 
 ![Insula PDF with a document open, a highlighted sentence and a callout being edited](docs/images/editing.png)
@@ -11,24 +11,25 @@ Get the latest version from the [Releases page](https://github.com/jemishmayani/
 
 | Your device | File | First time you open it |
 |---|---|---|
-| Windows 10 or 11 | `Insula-PDF-Setup-Windows.exe` | Windows may say the publisher is unknown. Choose **More info**, then **Run anyway** |
-| Mac with Apple silicon (M1 or later) | `Insula-PDF-Mac-arm64.dmg` | macOS will block it once. Open **System Settings > Privacy & Security** and choose **Open Anyway** |
-| Mac with an Intel processor | `Insula-PDF-Mac-x64.dmg` | Same as above |
+| Windows 10 or 11 | `Insula-PDF-<version>-Setup-Windows.exe` | Windows may say the publisher is unknown. Choose **More info**, then **Run anyway** |
+| Mac with Apple silicon (M1 or later) | `Insula-PDF-<version>-Mac-arm64.dmg` | macOS will block it once. Open **System Settings > Privacy & Security** and choose **Open Anyway** |
+| Mac with an Intel processor | `Insula-PDF-<version>-Mac-x64.dmg` | Same as above |
 | Linux | `.AppImage`, or `.deb` for Ubuntu and Debian | Make the AppImage executable first |
-| Android 8 or later | `Insula-PDF-Android.apk` | Allow installs from your browser or file manager |
+| Android 8 or later | `Insula-PDF-<version>-Android.apk` | Allow installs from your browser or file manager |
 
 The warnings appear because the app is not signed with a paid certificate. iPhone and iPad need to be built with Xcode, see [below](#build-it-yourself).
 
 ## What it does
 
-- **Read:** tabs, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
-- **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, clouds, arrows, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too
-- **Edit:** change existing text and pictures, find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
+- **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
+- **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too
+- **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
 - **Contents:** make or change the table of contents by hand, or let Insula find the headings
 - **Pages:** reorder, rotate, delete, duplicate, extract, split, merge, insert, and remove blank pages
 - **Fill and sign:** fill in forms, make form fields, and draw, type or photograph a signature. Sign with a certificate file, or on Windows with a certificate or USB token, and check the signatures in a file
 - **Protect:** AES-256 passwords, redaction that deletes what is underneath, and Smart redact, which finds emails, phone numbers, Aadhaar, PAN and card numbers for you to check
 - **Convert:** Word, Excel and PowerPoint to PDF; pictures and text to PDF; PDF to Word, pictures, text and CSV; compress; and make scans searchable in English, Hindi and Gujarati
+- **Pens:** Surface Pen, S Pen, Apple Pencil and drawing tablets, with pressure, palm rejection, and the eraser end or side button to rub out
 - **Many files at once:** convert, compress, watermark, number, protect, clean or read scans in one go
 
 | Home | Dark mode |
@@ -46,6 +47,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - Changed text is set in the closest standard font, not always the original one.
 - Redacted pages become pictures with searchable text for the words that remain.
 - Word export keeps the text and headings, not the full layout.
+- Books are laid out as pages when they open, so you can mark them up and save them as PDF. Changing the text size lays the book out again and removes the marks. Books with copy protection (DRM), and CBR and DjVu files, cannot be opened.
 - If Microsoft Office (on Windows) or LibreOffice is installed, Insula uses it to turn Office files into PDFs, with the exact layout. Otherwise it draws them itself: text, tables, pictures and most shapes come out well, but charts are left out and complex layouts can shift. Old .doc, .xls and .ppt files need one of those programs.
 
 ## Privacy

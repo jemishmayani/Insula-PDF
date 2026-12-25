@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
     private String name(Uri u) {
         String n = null, t = getContentResolver().getType(u);
         try { Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null); if (c != null) { if (c.moveToFirst()) n = c.getString(0); c.close(); } } catch (Exception e) { }
-        if (n == null) n = "Document"; if (!n.contains(".")) n += t != null && t.startsWith("image/") ? ".jpg" : ".pdf"; return n;
+        if (n == null) n = "Document"; if (!n.contains(".")) n += t != null && t.startsWith("image/") ? ".jpg" : t != null && t.contains("epub") ? ".epub" : t != null && t.contains("mobi") ? ".mobi" : t != null && t.contains("fictionbook") ? ".fb2" : t != null && t.contains("cb") && t.contains("zip") ? ".cbz" : ".pdf"; return n;
     }
     private boolean choose(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
         if (chooser != null) chooser.onReceiveValue(null); chooser = cb; photo = null;
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
                 Intent c = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION); c.setClipData(ClipData.newRawUri("", u));
                 startActivityForResult(c, PICK); return true;
             }
-            StringBuilder a = new StringBuilder(); for (String x : p.getAcceptTypes()) a.append(x).append(' '); String t = a.toString(); boolean img = t.contains("image/"), pdf = t.contains("pdf"), any = t.contains(".docx") || t.contains("p12") || t.contains(".txt") && pdf;
+            StringBuilder a = new StringBuilder(); for (String x : p.getAcceptTypes()) a.append(x).append(' '); String t = a.toString(); boolean img = t.contains("image/"), pdf = t.contains("pdf"), any = t.contains(".docx") || t.contains(".epub") || t.contains("p12") || t.contains(".txt") && pdf;
             Intent c = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(any ? "*/*" : img && !pdf ? "image/*" : pdf && !img ? "application/pdf" : t.contains("text/") ? "text/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
             if (img && pdf && !any) c.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
             startActivityForResult(c, PICK); return true;
@@ -170,12 +170,12 @@ public class MainActivity extends Activity {
             String r = null; try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest").openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(15000); c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "Insula-PDF"); if (c.getResponseCode() == 200) { InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0 && o.size() < 2000000) o.write(b, 0, n); r = o.toString("UTF-8"); } c.disconnect(); } catch (Exception e) { } reply(id, r);
         } }.start(); }
         /** Draws finished pages in a hidden view without scripts and saves them as a PDF. */
-        @JavascriptInterface public void pdf(final String id, final float w, final float h) { names.remove(id); final File src = parts.remove(id); runOnUiThread(new Runnable() { @Override public void run() {
+        @JavascriptInterface public void pdf(final String id, final float w, final float h, final float mx, final float my) { names.remove(id); final File src = parts.remove(id); runOnUiThread(new Runnable() { @Override public void run() {
             final String html; try { InputStream in = new FileInputStream(src); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); in.close(); html = o.toString("UTF-8"); } catch (IOException e) { reply(id, null); return; } src.delete();
             if (sheet != null) { root.removeView(sheet); sheet.destroy(); } sheet = new WebView(MainActivity.this); sheet.getSettings().setJavaScriptEnabled(false); sheet.getSettings().setBlockNetworkLoads(true); sheet.getSettings().setAllowFileAccess(false); sheet.getSettings().setAllowContentAccess(false); sheet.setVisibility(View.INVISIBLE); root.addView(sheet, 0, new FrameLayout.LayoutParams(-1, -1));
             sheet.setWebViewClient(new WebViewClient() { private boolean once; @Override public void onPageFinished(WebView v, String u) { if (once) return; once = true; v.postDelayed(new Runnable() { @Override public void run() {
                 final File f = new File(Files.dir(MainActivity.this), "made" + System.nanoTime() + ".pdf"); PrintAttributes.MediaSize m = new PrintAttributes.MediaSize("insula", "Insula", Math.round(w / 72 * 1000) + 6, Math.round(h / 72 * 1000) + 6) /* a hair larger, or rounding pushes each page onto a second sheet */;
-                PrintAttributes a = new PrintAttributes.Builder().setMediaSize(m).setResolution(new PrintAttributes.Resolution("r", "r", 600, 600)).setMinMargins(PrintAttributes.Margins.NO_MARGINS).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build();
+                PrintAttributes a = new PrintAttributes.Builder().setMediaSize(m).setResolution(new PrintAttributes.Resolution("r", "r", 600, 600)).setMinMargins(new PrintAttributes.Margins(Math.round(mx / 72 * 1000), Math.round(my / 72 * 1000), Math.round(mx / 72 * 1000), Math.round(my / 72 * 1000))).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build();
                 PdfMaker.write(sheet.createPrintDocumentAdapter("Insula"), a, f, new PdfMaker.Done() { @Override public void on(boolean ok) { if (ok && f.length() > 100) { String k = String.valueOf(++count); opened.put(k, Files.uri(f)); reply(id, HOME + "__open/" + k); } else reply(id, null); root.removeView(sheet); sheet.destroy(); sheet = null; } });
             } }, 300); } });
             sheet.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);

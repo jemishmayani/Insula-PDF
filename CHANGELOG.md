@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+E-books, tables, pictures, QR codes and symbols, selecting an area in any shape, pens and tablets, new arrows and shapes, a switcher for open files, and larger icons. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.1.0
 
-Reading by default, a new phone layout, certificate signatures, Office files to PDF, many files at once, an editable table of contents, and a check for updates. See [the release notes](docs/RELEASE_NOTES.md).
+Reading by default, a new phone layout, certificate signatures, Office files to PDF, many files at once, an editable table of contents, and a check for updates. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.1.0).
 
 ## 1.0.0
 

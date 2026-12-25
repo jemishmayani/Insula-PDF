@@ -12,5 +12,6 @@ zipalign -f -p 4 build/raw.apk build/aligned.apk
 # Every update must be signed with the same key. Without ANDROID_KEYSTORE a throwaway key is made, good for testing only.
 KEY=${ANDROID_KEYSTORE:-build/test.keystore}; export PASS=${ANDROID_KEYSTORE_PASSWORD:-testing}
 [ -f "$KEY" ] || keytool -genkeypair -keystore "$KEY" -storepass "$PASS" -keypass "$PASS" -alias insula -keyalg RSA -keysize 3072 -validity 12000 -dname "CN=Insula PDF"
-apksigner sign --ks "$KEY" --ks-pass env:PASS --out ../dist/Insula-PDF-Android.apk build/aligned.apk
-apksigner verify --verbose --min-sdk-version 26 ../dist/Insula-PDF-Android.apk | head -5
+V=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+apksigner sign --ks "$KEY" --ks-pass env:PASS --out ../dist/Insula-PDF-$V-Android.apk build/aligned.apk
+apksigner verify --verbose --min-sdk-version 26 ../dist/Insula-PDF-$V-Android.apk | head -5

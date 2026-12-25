@@ -18,7 +18,7 @@ jobs:
       - run: npx electron-builder --linux --x64 --publish never
       - run: xvfb-run -a node tests/desktop.mjs dist/linux-unpacked/insula-pdf
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: "dist/Insula-PDF-Linux.*", if-no-files-found: error }
+        with: { name: linux, path: "dist/Insula-PDF-*-Linux.*", if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots-linux, path: tests/out }
@@ -33,7 +33,7 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -yq nsis
       - run: npm ci && npm run libs && npm run win
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: dist/Insula-PDF-Setup-Windows.exe, if-no-files-found: error }
+        with: { name: windows, path: "dist/Insula-PDF-*-Setup-Windows.exe", if-no-files-found: error }
 
   windows-test:
     needs: windows-build
@@ -49,7 +49,7 @@ jobs:
         with: { name: windows, path: setup }
       - name: Install
         run: |
-          Start-Process setup\Insula-PDF-Setup-Windows.exe -ArgumentList '/S' -Wait
+          Start-Process (Get-Item setup\*.exe).FullName -ArgumentList '/S' -Wait
           $d = "$env:LOCALAPPDATA\Programs\Insula PDF"
           if (!(Test-Path "$d\Insula PDF.exe")) { Write-Output "::error::the installer did not install the app"; exit 1 }
           if (!(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Insula PDF.lnk")) { Write-Output "::error::no Start menu entry"; exit 1 }
@@ -126,7 +126,7 @@ jobs:
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
           if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/k"; export ANDROID_KEYSTORE="$RUNNER_TEMP/k"; else unset ANDROID_KEYSTORE_PASSWORD; fi
           bash android/build.sh
-          mkdir apk; if [ -n "$KEY_B64" ]; then cp dist/Insula-PDF-Android.apk apk/; else cp dist/Insula-PDF-Android.apk apk/Insula-PDF-Android-TEST-KEY.apk; fi
+          mkdir apk; if [ -n "$KEY_B64" ]; then cp dist/*-Android.apk apk/; else cp dist/*-Android.apk apk/TEST-KEY.apk; fi
       - run: sudo apt-get update -q && sudo apt-get install -yq python3-pil # compares screenshots
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Run on a virtual phone
@@ -164,9 +164,10 @@ jobs:
         with: { path: got }
       - run: |
           V=v$(node -p "require('./package.json').version"); if gh release view "$V" > /dev/null 2>&1; then
-            # Already out. Add the Android app if it was missing because the signing key had not been set up yet.
-            A=got/android/Insula-PDF-Android.apk; if [ -f "$A" ] && ! gh release view "$V" --json assets -q '.assets[].name' | grep -qx Insula-PDF-Android.apk; then gh release upload "$V" "$A"; fi; exit 0
+            echo "$V is already out"; exit 0
           fi
           rm -f got/android/*TEST-KEY*; F=$(find got/linux got/windows got/mac got/android -type f 2>/dev/null | tr '\n' ' ')
           (cat docs/RELEASE_NOTES.md; echo; echo '### SHA-256'; echo '```'; (sha256sum $F | sed 's#got/[a-z]*/##'); echo '```') > notes.md
+          # Older releases had file names without a version. Give them one.
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | .tag_name as $t | .assets[] | select(.name | test("^Insula-PDF-[A-Z]")) | "\(.id) \($t[1:]) \(.name)"' | while read -r I T N; do gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$I" -f name="Insula-PDF-$T-${N#Insula-PDF-}" --jq .name; done
           gh release create "$V" $F --target "$GITHUB_SHA" --title "Insula PDF ${V#v}" --notes-file notes.md

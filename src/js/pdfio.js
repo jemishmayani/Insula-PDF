@@ -1,6 +1,6 @@
 // Reading and writing PDF files: true text removal, annotations, forms, redaction, OCR text, encryption.
 import * as L from '../lib/pdf-lib.js';
-import { shapes, shapeBounds, corners, boxPt, mul, ap, inPoly, quadPoly, rgb, hex, dstr, cssFont, measureLabel, boundsOf, measure, uid } from './core.js';
+import { shapes, shapeBounds, corners, boxPt, mul, ap, inPoly, quadPoly, rgb, hex, dstr, cssFont, measureLabel, boundsOf, measure, uid, ends } from './core.js';
 import GLYPHLESS from './glyphless.js';
 const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFString, PDFHexString, PDFRef, PDFRawStream, PDFStream, decodePDFRawStream, StandardFonts, degrees } = L;
 const N = s => PDFName.of(s), KEY = 'InsulaData', WIN = /^[\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
@@ -186,7 +186,7 @@ function stampPage(pdf, page, opsStr, res, under) {
 }
 
 /* ---------- annotations ---------- */
-const SUB = { hl: 'Highlight', ul: 'Underline', so: 'StrikeOut', sq: 'Squiggly', ink: 'Ink', marker: 'Ink', line: 'Line', rect: 'Square', ellipse: 'Circle', polygon: 'Polygon', cloud: 'Polygon', polyline: 'PolyLine', text: 'FreeText', callout: 'FreeText', note: 'Text', stamp: 'Stamp', mark: 'Stamp', img: 'Stamp', measure: 'Line', redact: 'Redact' };
+const SUB = { hl: 'Highlight', ul: 'Underline', so: 'StrikeOut', sq: 'Squiggly', ink: 'Ink', marker: 'Ink', line: 'Line', rect: 'Square', ellipse: 'Circle', polygon: 'Polygon', cloud: 'Polygon', polyline: 'PolyLine', tri: 'Polygon', diam: 'Polygon', hexa: 'Polygon', star: 'Polygon', barrow: 'Polygon', bubble: 'Polygon', brace: 'PolyLine', text: 'FreeText', callout: 'FreeText', note: 'Text', stamp: 'Stamp', mark: 'Stamp', img: 'Stamp', measure: 'Line', redact: 'Redact' };
 const pdfDate = t => PDFString.of(`D:${new Date(t || Date.now()).toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`);
 const uni = s => PDFHexString.fromText(String(s ?? ''));
 async function writeAnnot(env, page, a, imgs) {
@@ -199,7 +199,7 @@ async function writeAnnot(env, page, a, imgs) {
   if (a.quads) d.QuadPoints = a.quads.flat().map(n2); if (a.fill && !['text', 'callout'].includes(a.type)) d.IC = rgb(a.fill).map(n2);
   if (a.width) d.BS = { W: a.width, S: a.dash ? 'D' : 'S' };
   if (a.paths) d.InkList = a.paths.map(p => p.flatMap(q => [n2(q[0]), n2(q[1])]));
-  if (sub === 'Line') { d.L = [...a.pts[0].slice(0, 2), ...a.pts[1].slice(0, 2)].map(n2); const e = 'ClosedArrow'; d.LE = [a.arrow === 'both' ? e : 'None', a.arrow === 'end' || a.arrow === 'both' ? e : 'None']; }
+  if (sub === 'Line') { d.L = [...a.pts[0].slice(0, 2), ...a.pts[1].slice(0, 2)].map(n2); d.LE = (a.type === 'measure' ? ['none', 'none'] : ends(a)).map(e => ({ sharp: 'ClosedArrow', solid: 'ClosedArrow', open: 'OpenArrow', dot: 'Circle', square: 'Square', diamond: 'Diamond', bar: 'Butt' }[e] || 'None')); }
   if (sub === 'Polygon' || sub === 'PolyLine') d.Vertices = (a.pts || corners(a)).flatMap(p => [n2(p[0]), n2(p[1])]);
   if (sub === 'FreeText') { d.DA = PDFString.of(`/Helv ${a.size} Tf ${col(a.color)}`); delete d.C; if (a.type === 'callout') { d.IT = 'FreeTextCallout'; d.CL = [...a.tip, a.x + a.w / 2, a.y + a.h / 2].map(n2); } }
   if (a.type === 'note') { d.Name = 'Comment'; d.F = 28; }
@@ -242,7 +242,7 @@ function foreign(d, sub, note, R) {
   if (sub === '/Ink') { const l = d.lookupMaybe(N('InkList'), PDFArray); if (!l) return null; const paths = l.asArray().map((_, i) => { const p = l.lookup(i, PDFArray), o = []; for (let k = 0; k + 1 < p.size(); k += 2) o.push([p.lookup(k).asNumber(), p.lookup(k + 1).asNumber()]); return o; }); return { ...base, type: 'ink', paths }; }
   const i = width / 2; if (sub === '/Square' || sub === '/Circle') { if (d.lookup(N('BE'))) return null; return { ...base, type: sub === '/Square' ? 'rect' : 'ellipse', fill, x: R[0] + i, y: R[1] + i, w: R[2] - R[0] - width, h: R[3] - R[1] - width }; }
   if (d.lookup(N('Measure')) || d.lookup(N('BE'))) return null;
-  if (sub === '/Line') { const l = nums(d, 'L'), le = d.lookupMaybe(N('LE'), PDFArray), e = k => le && /Arrow/.test(String(le.lookup(k))); if (!l) return null; const s = e(0), t = e(1); return { ...base, type: 'line', pts: s && !t ? [[l[2], l[3]], [l[0], l[1]]] : [[l[0], l[1]], [l[2], l[3]]], arrow: s && t ? 'both' : s || t ? 'end' : 'none' }; }
+  if (sub === '/Line') { const l = nums(d, 'L'), le = d.lookupMaybe(N('LE'), PDFArray), e = k => ({ '/ClosedArrow': 'solid', '/OpenArrow': 'open', '/Circle': 'dot', '/Square': 'square', '/Diamond': 'diamond', '/Butt': 'bar' }[le && String(le.lookup(k))] || 'none'); if (!l) return null; return { ...base, type: 'line', pts: [[l[0], l[1]], [l[2], l[3]]], head1: e(0), head2: e(1) }; }
   if (sub === '/Polygon' || sub === '/PolyLine') { const v = nums(d, 'Vertices'); if (!v) return null; const pts = []; for (let k = 0; k + 1 < v.length; k += 2) pts.push([v[k], v[k + 1]]); return { ...base, type: sub === '/Polygon' ? 'polygon' : 'polyline', fill, pts }; }
   if (sub === '/Text') return { ...base, type: 'note', x: R[0], y: R[3] - 20, w: 20, h: 20, color: color };
   return null;
@@ -333,6 +333,7 @@ export async function imagesPdf(list) { // [{url,w,h}]
 // Some web engines add an empty sheet after every page. Keeps the first of each group, so there are exactly n pages.
 // A sheet drawn taller than asked is trimmed from the bottom to h points.
 export async function firstSheets(b, n, h) { const s = await loadLib(b), t = s.getPageCount(); let k = t / n, cut = false; for (const p of s.getPages()) { const m = p.getMediaBox(); if (m.height > h + 9) { cut = true; for (const f of ['setMediaBox', 'setCropBox']) p[f](m.x, m.y + m.height - h, m.width, h); } } if (t < n || k % 1) k = 1; if (k === 1) return cut ? saveLib(s) : b; const p = await PDFDocument.create(); for (const c of await p.copyPages(s, [...Array(n).keys()].map(i => i * k))) p.addPage(c); return saveLib(p); }
+export async function dropLast(b) { const s = await loadLib(b); s.removePage(s.getPageCount() - 1); gc(s); return saveLib(s); }
 export async function mergeBytes(list) { const p = await PDFDocument.create(); for (const b of list) { const s = await loadLib(b); for (const c of await p.copyPages(s, s.getPageIndices())) p.addPage(c); } return saveLib(p); }
 // Re-encodes photos inside the file at a lower size; text stays as text.
 export async function compress(bytes, { max = 1400, q = .6 } = {}, tick) {

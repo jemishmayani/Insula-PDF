@@ -1,7 +1,7 @@
 {
   "name": "insula-pdf",
   "productName": "Insula PDF",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Read, annotate, edit, sign, protect and convert PDFs",
   "author": {
     "name": "Dr Jemish Mayani",
@@ -39,11 +39,13 @@
     "docx-preview": "^0.4.1",
     "electron": "45.8.2",
     "electron-builder": "^26.0.0",
+    "foliate-js": "^1.0.1",
     "jszip": "^3.10.2",
     "lucide-static": "^1.96.0",
     "node-forge": "^1.4.5",
     "pdfjs-dist": "^4.10.38",
     "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4",
     "ssf": "^0.11.2",
     "tesseract.js": "^7.0.0"
   },
@@ -76,6 +78,41 @@
         "name": "PDF document",
         "role": "Editor",
         "mimeType": "application/pdf"
+      },
+      {
+        "ext": "epub",
+        "name": "E-book",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/epub+zip"
+      },
+      {
+        "ext": "mobi",
+        "name": "E-book",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/x-mobipocket-ebook"
+      },
+      {
+        "ext": "azw3",
+        "name": "E-book",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.amazon.mobi8-ebook"
+      },
+      {
+        "ext": "fb2",
+        "name": "E-book",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/x-fictionbook+xml"
+      },
+      {
+        "ext": "cbz",
+        "name": "E-book",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.comicbook+zip"
       }
     ],
     "win": {
@@ -90,7 +127,7 @@
       "category": "Office",
       "icon": "desktop/icon.png",
       "maintainer": "Dr Jemish Mayani <insula-pdf@users.noreply.github.com>",
-      "artifactName": "Insula-PDF-Linux.${ext}",
+      "artifactName": "Insula-PDF-${version}-Linux.${ext}",
       "syncDesktopName": true
     },
     "mac": {
@@ -107,7 +144,7 @@
       "icon": "desktop/icon.icns",
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "Insula-PDF-Mac-${arch}.${ext}"
+      "artifactName": "Insula-PDF-${version}-Mac-${arch}.${ext}"
     },
     "publish": null,
     "copyright": "Copyright © 2026 Dr Jemish Mayani"

@@ -42,10 +42,10 @@ export const signStore = (id, b) => D.sign(id, b);
 export const trust = async l => (await D?.trust?.(l)) || null;
 export const officePdf = async (name, b) => (await D?.office?.(name, b)) || null; // Microsoft Office or LibreOffice, when installed
 // Turns ready-made pages into a PDF. Every page in one call has the same size, in points.
-export async function htmlPdf(html, w, h) {
-  if (D) return D.htmlPdf(html, w, h); if (A) { html = html.replace(/@page\{[^}]*\}/, '@page{margin:0}'); h += 72; } /* room below, trimmed off afterwards */ const b = new TextEncoder().encode(html); let r;
-  if (A) { const id = String(++seq); A.begin(id, 'page.html'); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); r = await new Promise(ok => { waits[id] = ok; A.pdf(id, w, h); }); }
-  else if (I) r = await ask('pdf', { data: toB64(b), w, h }); else if (window.insulaTestPdf) return new Uint8Array(await window.insulaTestPdf(html, w, h)); if (!r) throw new Error('this device could not draw the pages'); return new Uint8Array(await (await fetch(r)).arrayBuffer());
+export async function htmlPdf(html, w, h, margin) { // with a margin, the engine breaks one long text into pages by itself
+  if (D) return D.htmlPdf(html, w, h); if (A) { html = html.replace(/@page\{[^}]*\}/, margin ? '' : '@page{margin:0}'); if (!margin) h += 72; } /* room below, trimmed off afterwards */ const b = new TextEncoder().encode(html); let r;
+  if (A) { const id = String(++seq); A.begin(id, 'page.html'); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); r = await new Promise(ok => { waits[id] = ok; A.pdf(id, w, h, margin?.x || 0, margin?.y || 0); }); }
+  else if (I) r = await ask('pdf', { data: toB64(b), w, h, mx: margin?.x || 0, my: margin?.y || 0 }); else if (window.insulaTestPdf) return new Uint8Array(await window.insulaTestPdf(html, w, h)); if (!r) throw new Error('this device could not draw the pages'); return new Uint8Array(await (await fetch(r)).arrayBuffer());
 }
 export const pickFolder = () => D ? D.folder() : Promise.resolve(null), canFolder = !!D; // -> {path, name}
 export const saveIn = (dir, name, data) => bytesOf(data).then(b => D.saveIn(dir, name, b));
