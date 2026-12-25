@@ -1,0 +1,14 @@
+KEYS old Current WebView Update Service state
+KEYS old start ok bottom bar ends at 95% 
+KEYS old enter ok bottom bar ends at 95% mInputShown=true
+KEYS old back ok bottom bar ends at 95% mInputShown=true
+KEYS old home ok bottom bar ends at 92% mInputShown=true
+KEYS old sleep1 ok bottom bar ends at 92% mInputShown=true
+KEYS old sleep2 ok bottom bar ends at 92% mInputShown=true
+KEYS old sleep3 ok bottom bar ends at 92% mInputShown=true
+KEYS old recents ok bottom bar ends at 92% mInputShown=true
+KEYS old turned ok bottom bar ends at 92% mInputShown=true
+KEYS old beside ok bottom bar ends at 95% mInputShown=true
+KEYS old quick ok bottom bar ends at 95% mInputShown=true
+KEYS old mended1 ok bottom bar ends at 95% mInputShown=true
+KEYS old mended2 ok bottom bar ends at 95% mInputShown=true
