@@ -1,8 +1,8 @@
 // Insula PDF for Windows, macOS and Linux. The window shows the shared app; this file handles the disk, menus and printing.
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell, session, safeStorage } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { execFile } = require('node:child_process');
 const SRC = path.join(__dirname, '..', 'src'), isPdf = p => /\.pdf$/i.test(p), opens = p => /\.(pdf|epub|mobi|azw3?|fb2|fbz|cbz)$/i.test(p);
-// Stop the browser engine's own update checks. The only connection this app makes is the version check, when the person asks for it.
+// Stop the browser engine's own update checks. This app goes online only when the person asks: the version check, a PDF from an address they type, and Ask Claude with their own key.
 for (const s of ['disable-component-update', 'disable-background-networking', 'disable-domain-reliability', 'no-pings', 'disable-sync']) app.commandLine.appendSwitch(s);
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 if (process.env.INSULA_DATA) app.setPath('userData', process.env.INSULA_DATA);
@@ -35,10 +35,10 @@ function create() {
   win.on('close', e => { if (!dirty) return; const r = dialog.showMessageBoxSync(win, { type: 'question', message: 'You have unsaved changes.', detail: 'Insula keeps a recovery copy of files that have no password, but it is safer to save first.', buttons: ['Go back and save', 'Close anyway'], defaultId: 0, cancelId: 0 }); if (r === 0) e.preventDefault(); });
   const mac = process.platform === 'darwin', c = (label, id, accelerator) => ({ label, accelerator, registerAccelerator: false, click: () => win?.webContents.send('menu', id) });
   Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac ? [{ role: 'appMenu' }] : []),
-    { label: 'File', submenu: [c('Open…', 'open', 'CmdOrCtrl+O'), c('New blank PDF', 'blank'), { type: 'separator' }, c('Save', 'save', 'CmdOrCtrl+S'), c('Save as…', 'saveas', 'CmdOrCtrl+Shift+S'), { type: 'separator' }, c('Print…', 'print', 'CmdOrCtrl+P'), c('File details', 'info'), { type: 'separator' }, c('Close file', 'close', 'CmdOrCtrl+W'), mac ? { type: 'separator' } : { role: 'quit' }] },
+    { label: 'File', submenu: [c('Open…', 'open', 'CmdOrCtrl+O'), c('Open from a web address…', 'openurl'), c('New blank PDF', 'blank'), { type: 'separator' }, c('Save', 'save', 'CmdOrCtrl+S'), c('Save as…', 'saveas', 'CmdOrCtrl+Shift+S'), { type: 'separator' }, c('Print…', 'print', 'CmdOrCtrl+P'), c('File details', 'info'), { type: 'separator' }, c('Close file', 'close', 'CmdOrCtrl+W'), mac ? { type: 'separator' } : { role: 'quit' }] },
     { label: 'Edit', submenu: [c('Undo', 'undo', 'CmdOrCtrl+Z'), c('Redo', 'redo', 'CmdOrCtrl+Y'), { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { type: 'separator' }, c('Find', 'find', 'CmdOrCtrl+F'), c('Find and replace', 'replace')] },
-    { label: 'View', submenu: [c('Present', 'show', 'F5'), c('Two pages', 'two'), c('Page tint', 'night'), c('Reading view', 'reader'), c('Light or dark', 'theme'), { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: 'Tools', submenu: [c('All commands', 'cmd', 'CmdOrCtrl+K'), { type: 'separator' }, c('Office file to PDF', 'off2pdf'), c('Many files at once', 'batch'), c('Open files', 'files'), c('Book text', 'booktext'), c('Merge PDFs', 'merge'), c('Compare', 'compare'), c('Recognise text', 'ocr'), c('Compress', 'compress'), c('Set password', 'pass'), c('Sign with a certificate', 'dsign'), c('Check signatures', 'sigs'), { type: 'separator' }, c('Settings', 'settings')] },
+    { label: 'View', submenu: [c('Present', 'show', 'F5'), c('Full screen reading', 'full'), c('Two pages', 'two'), c('Page tint', 'night'), c('Reading view', 'reader'), c('Light or dark', 'theme'), { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { label: 'Tools', submenu: [c('All commands', 'cmd', 'CmdOrCtrl+K'), c('Ask Claude', 'ask'), { type: 'separator' }, c('Office file to PDF', 'off2pdf'), c('Many files at once', 'batch'), c('Open files', 'files'), c('Book text', 'booktext'), c('Merge PDFs', 'merge'), c('Compare', 'compare'), c('Recognise text', 'ocr'), c('Compress', 'compress'), c('Set password', 'pass'), c('Sign with a certificate', 'dsign'), c('Check signatures', 'sigs'), { type: 'separator' }, c('Settings', 'settings')] },
     { label: 'Help', submenu: [c('Open the guide', 'guide'), c('Keyboard shortcuts', 'keys')] }]));
   if (!mac) { win.setAutoHideMenuBar(true); win.setMenuBarVisibility(false); }
 }
@@ -56,6 +56,22 @@ ipcMain.on('ready', e => { mine(e); ready = true; const q = queue; queue = []; i
 /* ---------- added in 1.1 ---------- */
 // The version check: one anonymous question to GitHub, in a separate session, only when the person asked for it.
 ipcMain.handle('latest', async e => { mine(e); const s = session.fromPartition('updates'); s.setSpellCheckerEnabled(false); s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !d.url.startsWith('https://api.github.com/repos/jemishmayani/Insula-PDF/') })); const r = await s.fetch('https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest', { headers: { accept: 'application/vnd.github+json' }, credentials: 'omit', signal: AbortSignal.timeout(15000) }).catch(() => null); return r?.ok ? r.text() : null; });
+// Ask Claude. The key is encrypted by the system and never goes back to the page. Requests can only go to Anthropic's Messages address.
+const CLAUDE = 'https://api.anthropic.com/v1/messages', keyFile = () => path.join(app.getPath('userData'), 'claude.key'), asking = new Map(); let key = null;
+const safe = () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text');
+const readKey = () => { if (key === null) try { key = safe() ? safeStorage.decryptString(fs.readFileSync(keyFile())) : ''; } catch { key = ''; } return key; };
+ipcMain.handle('hasKey', e => { mine(e); return !!readKey(); });
+ipcMain.handle('setKey', async (e, k) => { mine(e); k = String(k || ''); if (k && !/^sk-ant-[\w-]{20,300}$/.test(k)) return false; key = k; if (!k) { await fs.promises.rm(keyFile(), { force: true }); return true; } if (!safe()) return 'session'; await fs.promises.writeFile(keyFile(), safeStorage.encryptString(k), { mode: 0o600 }); return true; });
+ipcMain.on('ask', async (e, id, body) => {
+  mine(e); const to = (w, v) => { if (!e.sender.isDestroyed()) e.sender.send('asked', id, w, v); }, c = new AbortController(), k = readKey(); if (!k) { to('fail', 'no key'); return; } asking.set(id, c);
+  const s = session.fromPartition('claude'); s.setSpellCheckerEnabled(false); s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: d.url !== CLAUDE }));
+  try { const r = await s.fetch(CLAUDE, { method: 'POST', headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: String(body), credentials: 'omit', signal: c.signal }); to('head', r.status); const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; to('data', value); } to('end'); } catch (err) { to('fail', String(err.message)); } finally { asking.delete(id); }
+}); ipcMain.on('askStop', (e, id) => { mine(e); asking.get(id)?.abort(); });
+// A PDF from an address the person typed. Secure addresses only, and only if it really is a PDF.
+ipcMain.handle('grab', async (e, u) => {
+  mine(e); if (!/^https:\/\//i.test(u)) return 'secure'; const s = session.fromPartition('grab'); s.setSpellCheckerEnabled(false); s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !d.url.startsWith('https://') }));
+  try { const r = await s.fetch(u, { headers: { accept: 'application/pdf,*/*;q=.5' }, credentials: 'omit', signal: AbortSignal.timeout(180000) }); if (!r.ok) return r.status === 401 || r.status === 403 ? 'private' : 'missing'; const rd = r.body.getReader(), l = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; l.push(value); n += value.length; if (n > 3e8) { rd.cancel(); return 'big'; } if (l.length === 1 && value.length > 4 && !Buffer.from(value.subarray(0, 1024)).includes('%PDF')) { rd.cancel(); return 'notpdf'; } } const b = Buffer.concat(l); return b.subarray(0, 1024).includes('%PDF') ? new Uint8Array(b) : 'notpdf'; } catch { return 'offline'; }
+});
 // Draws finished pages in a hidden window without scripts or network, and prints them to a PDF.
 const pagesOut = new Map(); let pageNo = 0;
 ipcMain.handle('htmlPdf', async (e, html, w, h) => {

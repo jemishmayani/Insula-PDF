@@ -70,7 +70,8 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void bars(boolean dark) { root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* light navigation bar */)); }
+    private final Map<String, java.net.HttpURLConnection> asking = new java.util.concurrent.ConcurrentHashMap<String, java.net.HttpURLConnection>(); private boolean whole, lastDark = true;
+    private void bars(boolean dark) { lastDark = dark; root.setSystemUiVisibility((whole ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0) | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* light navigation bar */)); }
     // Some phones do not say when the keyboard has gone, for example after a system box closes. Asking again puts the page back to full size.
     @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on && root != null) { root.requestApplyInsets(); root.postDelayed(new Runnable() { @Override public void run() { root.requestApplyInsets(); } }, 400); } }
     @Override protected void onResume() { super.onResume(); if (root != null) root.requestApplyInsets(); }
@@ -165,7 +166,38 @@ public class MainActivity extends Activity {
             tts.setLanguage(l); tts.setSpeechRate(rate); if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) reply(id, false);
         }
         @JavascriptInterface public void look(final String c, final boolean dark) { runOnUiThread(new Runnable() { @Override public void run() { try { root.setBackgroundColor(android.graphics.Color.parseColor(c)); bars(dark); } catch (IllegalArgumentException e) { } } }); }
-        /** The only time this app goes online: the version check, when the person asked for it. */
+        /* Ask Claude. The key is encrypted with a key that never leaves the phone's key store, and is never handed back to the page. Requests can only go to Anthropic. */
+        private javax.crypto.SecretKey lock() throws Exception {
+            java.security.KeyStore s = java.security.KeyStore.getInstance("AndroidKeyStore"); s.load(null); javax.crypto.SecretKey k = (javax.crypto.SecretKey) s.getKey("insula.claude", null); if (k != null) return k;
+            javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore"); g.init(new android.security.keystore.KeyGenParameterSpec.Builder("insula.claude", 3 /* encrypt and decrypt */).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build()); return g.generateKey();
+        }
+        private android.content.SharedPreferences vault() { return getSharedPreferences("claude", MODE_PRIVATE); }
+        private String readKey() { try { String[] p = vault().getString("k", "").split(":"); if (p.length != 2) return null; javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(javax.crypto.Cipher.DECRYPT_MODE, lock(), new javax.crypto.spec.GCMParameterSpec(128, Base64.decode(p[0], Base64.NO_WRAP))); return new String(c.doFinal(Base64.decode(p[1], Base64.NO_WRAP)), "UTF-8"); } catch (Exception e) { return null; } }
+        @JavascriptInterface public boolean keyHas() { return vault().contains("k"); }
+        @JavascriptInterface public boolean keySave(String k) {
+            if (k == null || k.isEmpty()) { vault().edit().clear().commit(); return true; } if (!k.matches("sk-ant-[\\w-]{20,300}")) return false;
+            try { javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(javax.crypto.Cipher.ENCRYPT_MODE, lock()); return vault().edit().putString("k", Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(c.doFinal(k.getBytes("UTF-8")), Base64.NO_WRAP)).commit(); } catch (Exception e) { return false; }
+        }
+        private void told(String id, String what, String v) { js("insulaAsk(" + JSONObject.quote(id) + ",'" + what + "'," + JSONObject.quote(v) + ")"); }
+        @JavascriptInterface public void ask(final String id, final String body) { new Thread() { @Override public void run() {
+            java.net.HttpURLConnection c = null; try {
+                String k = readKey(); if (k == null) { told(id, "fail", "no key"); return; } byte[] b = body.getBytes("UTF-8");
+                c = (java.net.HttpURLConnection) new java.net.URL("https://api.anthropic.com/v1/messages").openConnection(); asking.put(id, c); c.setInstanceFollowRedirects(false); c.setConnectTimeout(30000); c.setReadTimeout(180000); c.setRequestMethod("POST"); c.setDoOutput(true); c.setFixedLengthStreamingMode(b.length);
+                c.setRequestProperty("x-api-key", k); c.setRequestProperty("anthropic-version", "2023-06-01"); c.setRequestProperty("content-type", "application/json"); c.setRequestProperty("User-Agent", "Insula-PDF");
+                OutputStream o = c.getOutputStream(); o.write(b); o.close(); int s = c.getResponseCode(); told(id, "head", String.valueOf(s)); InputStream in = s < 400 ? c.getInputStream() : c.getErrorStream(); byte[] p = new byte[16384]; int n; if (in != null) while ((n = in.read(p)) > 0) told(id, "data", Base64.encodeToString(p, 0, n, Base64.NO_WRAP)); told(id, "end", "");
+            } catch (Exception e) { told(id, "fail", String.valueOf(e.getMessage())); } finally { asking.remove(id); if (c != null) c.disconnect(); }
+        } }.start(); }
+        @JavascriptInterface public void askStop(String id) { final java.net.HttpURLConnection c = asking.remove(id); if (c != null) new Thread() { @Override public void run() { c.disconnect(); } }.start(); }
+        /** A PDF from an address the person typed. Secure addresses only, and only if it really is a PDF. */
+        @JavascriptInterface public void grab(final String id, final String u) { new Thread() { @Override public void run() {
+            String r = "offline"; File f = new File(Files.dir(MainActivity.this), "web" + System.nanoTime() + ".pdf"); java.net.HttpURLConnection c = null;
+            if (!u.toLowerCase().startsWith("https://")) { reply(id, "secure"); return; }
+            try { c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection(); c.setConnectTimeout(30000); c.setReadTimeout(60000); c.setRequestProperty("Accept", "application/pdf,*/*;q=.5"); c.setRequestProperty("User-Agent", "Mozilla/5.0 Insula-PDF"); int s = c.getResponseCode();
+                if (s != 200) r = s == 401 || s == 403 ? "private" : "missing"; else { InputStream in = new java.io.BufferedInputStream(c.getInputStream(), 65536); OutputStream o = new FileOutputStream(f); byte[] b = new byte[65536]; int n; long t = 0; String head = ""; r = ""; while ((n = in.read(b)) > 0) { if (head.length() < 1024) { head += new String(b, 0, Math.min(n, 1024), "ISO-8859-1"); if (head.length() >= 1024 && !head.contains("%PDF")) { r = "notpdf"; break; } } o.write(b, 0, n); t += n; if (t > 300000000L) { r = "big"; break; } } o.close(); in.close(); if (r.isEmpty()) { if (!head.contains("%PDF")) r = "notpdf"; else { String k = String.valueOf(++count); opened.put(k, Files.uri(f)); r = HOME + "__open/" + k; } } }
+            } catch (Exception e) { r = "offline"; } finally { if (c != null) c.disconnect(); } if (!r.contains("/__open/")) f.delete(); reply(id, r);
+        } }.start(); }
+        @JavascriptInterface public void full(final boolean on) { runOnUiThread(new Runnable() { @Override public void run() { whole = on; bars(lastDark); } }); }
+        /** The version check, when the person asked for it. */
         @JavascriptInterface public void latest(final String id) { new Thread() { @Override public void run() {
             String r = null; try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest").openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(15000); c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "Insula-PDF"); if (c.getResponseCode() == 200) { InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0 && o.size() < 2000000) o.write(b, 0, n); r = o.toString("UTF-8"); } c.disconnect(); } catch (Exception e) { } reply(id, r);
         } }.start(); }

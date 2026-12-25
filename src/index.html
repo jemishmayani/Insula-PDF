@@ -9,7 +9,7 @@
 <button id="homeBtn" title="Home" aria-label="Home"><span class="logo"><svg viewBox="0 0 24 24"><use href="#nib" x="4" y="3" width="16" height="18"/></svg></span><b>Insula PDF</b></button>
 <button id="tgLeft" data-i="panel" title="Pages and contents (F4)" aria-label="Pages and contents"></button>
 <b id="title"></b><div id="tabs" role="tablist"></div>
-<div class="acts"><button id="undo" data-i="undo" title="Undo (Ctrl+Z)" aria-label="Undo"></button><button id="redo" data-i="redo" title="Redo (Ctrl+Y)" aria-label="Redo"></button><i></i><button id="find" data-i="search" title="Search (Ctrl+F)" aria-label="Search"></button><button id="tgRight" data-i="note" title="Comments" aria-label="Comments"></button><button id="print" data-i="print" title="Print (Ctrl+P)" aria-label="Print"></button><button id="tgTools" title="All tools (Ctrl+K to search)"></button><button id="aa" data-i="aa" title="Book text size" aria-label="Book text size" hidden></button><button id="share" data-i="share" title="Share" aria-label="Share"></button><button id="edit"></button><button id="save" class="pri" title="Save (Ctrl+S)">Save</button></div><button id="gear" data-i="gear" title="Settings" aria-label="Settings"></button></header>
+<div class="acts"><button id="undo" data-i="undo" title="Undo (Ctrl+Z)" aria-label="Undo"></button><button id="redo" data-i="redo" title="Redo (Ctrl+Y)" aria-label="Redo"></button><i></i><button id="find" data-i="search" title="Search (Ctrl+F)" aria-label="Search"></button><button id="tgRight" data-i="note" title="Comments" aria-label="Comments"></button><button id="tgAsk" data-i="spark" title="Ask Claude" aria-label="Ask Claude"></button><button id="print" data-i="print" title="Print (Ctrl+P)" aria-label="Print"></button><button id="tgTools" title="All tools (Ctrl+K to search)"></button><button id="aa" data-i="aa" title="Book text size" aria-label="Book text size" hidden></button><button id="share" data-i="share" title="Share" aria-label="Share"></button><button id="edit"></button><button id="save" class="pri" title="Save (Ctrl+S)">Save</button></div><button id="gear" data-i="gear" title="Settings" aria-label="Settings"></button></header>
 <main id="main">
 <aside id="left"><div class="seg" id="leftTabs"></div><div id="leftBody"></div></aside>
 <section id="stage"><div id="findbar" hidden></div><div id="sigbar" hidden></div><div id="view" tabindex="0"><div id="pages"></div></div><div id="grid" hidden></div><div id="home" hidden></div><div id="selmenu" class="float" hidden></div>
@@ -18,8 +18,9 @@
 <nav id="vbar" aria-label="Reading"></nav>
 <div id="pager" class="float"><button id="prev" data-i="up" title="Previous page" aria-label="Previous page"></button><label><input id="pno" inputmode="numeric" aria-label="Page number"><span id="pcount"></span></label><button id="next" data-i="down" title="Next page" aria-label="Next page"></button></div>
 <div id="zoomer" class="float"><button id="zout" data-i="minus" title="Zoom out" aria-label="Zoom out"></button><button id="zval" title="Type a zoom level">100%</button><button id="zin" data-i="plus" title="Zoom in" aria-label="Zoom in"></button><button id="fitw" data-i="fitw" title="Fit width" aria-label="Fit width"></button><button id="fitp" data-i="fitp" title="Fit page" aria-label="Fit page"></button></div>
-<span id="msg" hidden></span></section>
+<button id="unfull" class="float" data-i="x" title="Leave full screen (Esc)" aria-label="Leave full screen"></button><span id="msg" hidden></span></section>
 <aside id="right" hidden></aside>
+<aside id="ask" hidden></aside>
 <aside id="tools" hidden></aside>
 </main>
 <div id="toast" role="status" aria-live="polite"></div><div id="busy" hidden><div><b></b><progress></progress></div></div><div id="printArea"></div>

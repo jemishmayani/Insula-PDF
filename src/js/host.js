@@ -47,5 +47,17 @@ export async function htmlPdf(html, w, h, margin) { // with a margin, the engine
   if (A) { const id = String(++seq); A.begin(id, 'page.html'); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); r = await new Promise(ok => { waits[id] = ok; A.pdf(id, w, h, margin?.x || 0, margin?.y || 0); }); }
   else if (I) r = await ask('pdf', { data: toB64(b), w, h, mx: margin?.x || 0, my: margin?.y || 0 }); else if (window.insulaTestPdf) return new Uint8Array(await window.insulaTestPdf(html, w, h)); if (!r) throw new Error('this device could not draw the pages'); return new Uint8Array(await (await fetch(r)).arrayBuffer());
 }
+// Ask Claude. The native part holds the key and is the only one that can use it, and only towards api.anthropic.com.
+const talks = {}; window.insulaAsk = (id, what, v) => talks[id]?.(what, v); D?.onAsk?.((id, what, v) => talks[id]?.(what, v));
+export const claude = {
+  can: !!(D?.ask || A?.ask || I || window.insulaTestAsk),
+  hasKey: async () => D ? D.hasKey() : A ? A.keyHas() : I ? !!(await ask('keyHas')) : !!window.insulaTestAsk,
+  setKey: async k => D ? D.setKey(k) : A ? A.keySave(k) : I ? !!(await ask('keySave', { key: k })) : true, // '' removes it
+  // Sends one request; calls head(status), then data(bytes) for each piece. Resolves with '' when it ended well, or with what went wrong.
+  ask: (body, head, data, signal) => new Promise(ok => { const id = 'a' + (++seq); talks[id] = (w, v) => { if (w === 'head') head(+v); else if (w === 'data') data(typeof v === 'string' ? Uint8Array.from(atob(v), c => c.charCodeAt(0)) : new Uint8Array(v)); else { delete talks[id]; ok(w === 'fail' ? String(v || 'failed') : ''); } }; const stop = () => { if (D) D.askStop(id); else if (A) A.askStop(id); else if (I) ask('askStop', { of: id }); talks[id]?.('fail', 'stopped'); }; signal?.addEventListener('abort', stop, { once: true }); if (D) D.ask(id, body); else if (A) A.ask(id, body); else if (I) I.postMessage({ id, msg: 'ask', body }); else window.insulaTestAsk(body, (w, v) => talks[id]?.(w, v)); })
+};
+// Downloads a PDF from an address that the person typed. Returns bytes, or a word that says what went wrong.
+export async function grab(url) { if (D) { const r = await D.grab(url); return typeof r === 'string' ? r : new Uint8Array(r); } if (!A && !I) return window.insulaTestGrab ? new Uint8Array(await window.insulaTestGrab(url)) : 'offline'; const r = await (A ? new Promise(r => { const id = String(++seq); waits[id] = r; A.grab(id, url); }) : ask('grab', { url })); return !r || !String(r).includes('/__open/') ? r || 'offline' : new Uint8Array(await (await fetch(r)).arrayBuffer()); }
+export const full = on => { if (A) A.full(on); else if (I) ask('full', { on }); else if (on) document.documentElement.requestFullscreen?.().catch(() => { }); else if (document.fullscreenElement) document.exitFullscreen(); };
 export const pickFolder = () => D ? D.folder() : Promise.resolve(null), canFolder = !!D; // -> {path, name}
 export const saveIn = (dir, name, data) => bytesOf(data).then(b => D.saveIn(dir, name, b));

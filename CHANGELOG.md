@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+Ask Claude about a document with your own key, open a PDF from a web address, full screen reading, and files open where you stopped. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.2.2
 
-Save in the sidebar, and side panels that open from the top bar, and smooth movement with a switch to turn it off. See [the release notes](docs/RELEASE_NOTES.md).
+Save in the sidebar, and side panels that open from the top bar, and smooth movement with a switch to turn it off. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.2.2).
 
 ## 1.2.1
 

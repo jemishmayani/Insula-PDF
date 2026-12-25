@@ -32,7 +32,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         return w
     }()
     private let www = Bundle.main.resourceURL!.appendingPathComponent("src").standardizedFileURL
-    private var ready = false, waiting: [URL] = [], opened: [String: Data] = [:], saving: (id: String, name: String)?, sheet: WKWebView?, sheetDone: (() -> Void)?
+    private var ready = false, waiting: [URL] = [], opened: [String: Data] = [:], asking: [String: URLSession] = [:], saving: (id: String, name: String)?, sheet: WKWebView?, sheetDone: (() -> Void)?
 
     // Everything is served from the app bundle; nothing goes online.
     func webView(_ v: WKWebView, start t: WKURLSchemeTask) {
@@ -83,7 +83,26 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
             let s = UIActivityViewController(activityItems: [u], applicationActivities: nil); s.popoverPresentationController?.sourceView = web; s.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.midX, y: 60, width: 1, height: 1); top?.present(s, animated: true); reply(id, true)
         case "print":
             if let s = b["data"] as? String, let d = Data(base64Encoded: s) { let p = UIPrintInteractionController.shared; p.printingItem = d; p.present(animated: true) }; reply(id, true)
-        case "latest": // the only time this app goes online: the version check, when the person asked for it
+        // Ask Claude. The key stays in the keychain and is never handed back to the page. Requests can only go to Anthropic.
+        case "keyHas": reply(id, Vault.read() != nil)
+        case "keySave": let k = b["key"] as? String ?? ""; reply(id, k.isEmpty ? Vault.clear() : k.range(of: "^sk-ant-[A-Za-z0-9_-]{20,300}$", options: .regularExpression) != nil && Vault.save(k))
+        case "ask":
+            let told: (String, String) -> Void = { w, v in DispatchQueue.main.async { self.web.evaluateJavaScript("insulaAsk(\(self.quote(id)),\(self.quote(w)),\(self.quote(v)))") } }
+            guard let k = Vault.read(), let s = b["body"] as? String else { told("fail", "no key"); return }
+            var q = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 180); q.httpMethod = "POST"; q.httpBody = s.data(using: .utf8)
+            q.setValue(k, forHTTPHeaderField: "x-api-key"); q.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version"); q.setValue("application/json", forHTTPHeaderField: "content-type")
+            let t = Talk(told) { [weak self] in DispatchQueue.main.async { self?.asking[id] = nil } }, u = URLSession(configuration: .ephemeral, delegate: t, delegateQueue: nil); asking[id] = u; u.dataTask(with: q).resume(); u.finishTasksAndInvalidate()
+        case "askStop": if let o = b["of"] as? String { asking.removeValue(forKey: o)?.invalidateAndCancel() }; reply(id, true)
+        case "grab": // a PDF from an address the person typed: secure addresses only, and only if it really is a PDF
+            guard let s = b["url"] as? String, let u = URL(string: s), u.scheme?.lowercased() == "https" else { reply(id, "secure"); return }
+            var q = URLRequest(url: u, timeoutInterval: 60); q.setValue("application/pdf,*/*;q=.5", forHTTPHeaderField: "Accept")
+            URLSession(configuration: .ephemeral).dataTask(with: q) { d, r, _ in DispatchQueue.main.async {
+                let c = (r as? HTTPURLResponse)?.statusCode ?? 0
+                guard let d = d, c == 200 else { self.reply(id, c == 0 ? "offline" : c == 401 || c == 403 ? "private" : "missing"); return }
+                guard d.prefix(1024).range(of: Data("%PDF".utf8)) != nil else { self.reply(id, "notpdf"); return }
+                let k = UUID().uuidString; self.opened[k] = d; self.reply(id, "insula://app/__open/" + k)
+            } }.resume()
+        case "latest": // the version check, when the person asked for it
             var q = URLRequest(url: URL(string: "https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest")!, timeoutInterval: 15); q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             URLSession(configuration: .ephemeral).dataTask(with: q) { d, r, _ in DispatchQueue.main.async { if (r as? HTTPURLResponse)?.statusCode == 200, let d = d, let s = String(data: d, encoding: .utf8) { self.reply(id, s) } else { self.reply(id, nil) } } }.resume()
         case "pdf": makePdf(id, b)
@@ -112,4 +131,22 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
     func webView(_ v: WKWebView, didFinish n: WKNavigation!) { if v === sheet, let f = sheetDone { sheetDone = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { f() } } }
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { if let s = saving { saving = nil; reply(s.id, true) } }
     func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { if let s = saving { saving = nil; reply(s.id, false) } }
+}
+
+/// Passes the pieces of Claude's answer on as they arrive.
+final class Talk: NSObject, URLSessionDataDelegate {
+    private let told: (String, String) -> Void, over: () -> Void
+    init(_ t: @escaping (String, String) -> Void, _ o: @escaping () -> Void) { told = t; over = o }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive r: URLResponse, completionHandler h: @escaping (URLSession.ResponseDisposition) -> Void) { told("head", String((r as? HTTPURLResponse)?.statusCode ?? 0)); h(.allow) }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive d: Data) { told("data", d.base64EncodedString()) }
+    func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest q: URLRequest, completionHandler h: @escaping (URLRequest?) -> Void) { h(nil) }
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) { if let e = e { told("fail", e.localizedDescription) } else { told("end", "") }; over() }
+}
+
+/// The person's Anthropic key, in the keychain of this device only.
+enum Vault {
+    private static let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.insula.pdf.claude", kSecAttrAccount as String: "key"]
+    static func read() -> String? { var g = q; g[kSecReturnData as String] = true; var o: CFTypeRef?; return SecItemCopyMatching(g as CFDictionary, &o) == errSecSuccess ? (o as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil }
+    static func save(_ k: String) -> Bool { _ = clear(); var a = q; a[kSecValueData as String] = Data(k.utf8); a[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly; return SecItemAdd(a as CFDictionary, nil) == errSecSuccess }
+    static func clear() -> Bool { let s = SecItemDelete(q as CFDictionary); return s == errSecSuccess || s == errSecItemNotFound }
 }

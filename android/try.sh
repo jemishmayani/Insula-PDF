@@ -7,12 +7,13 @@ adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez guide t
 # The keyboard: open it for a search, close it, and make sure the page fills the screen again.
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
 adb shell input tap $((W*71/100)) $((H*9/100)); sleep 4; pic keyboard; adb shell input keyevent 4; sleep 3; pic after-keyboard
-adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez selftest true; sleep 25; pic selftest
+adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez selftest true; sleep 40; pic selftest
 adb logcat -d > /tmp/log.txt; grep -E "chromium|AndroidRuntime|insula" /tmp/log.txt | tail -60 > tests/out/android.txt
 R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || ! adb shell pidof com.insula.pdf > /dev/null; then echo "::error::android: the app crashed: $(grep -A4 'FATAL EXCEPTION' /tmp/log.txt | tr '\n' ' ' | cut -c1-600)"; exit 1; fi
 case "$R" in *"pages=3"*"Test page 2 Foot 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
 case "$R" in *"words=480/480"*"heads=Chapter 1@"*"Chapter 3@"*) ;; *) echo "::error::android: drawing a book lost something: $R"; exit 1;; esac
+case "$R" in *"key=true,true,false"*"ask=401,true"*"grab=ok,notpdf,secure"*) ;; *) echo "::error::android: key, Ask Claude or web address failed: $R"; exit 1;; esac
 /usr/bin/python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
 import subprocess,sys
 from PIL import Image

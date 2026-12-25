@@ -36,6 +36,9 @@ PAN: ABCDE1234F
 ## Convert
 E-books open too: EPUB, MOBI, AZW3, FB2 and CBZ. Turn Word, Excel and PowerPoint files into PDFs. Turn a PDF into Word, pictures, text or a table file. Recognise text makes scans searchable in English, Hindi and Gujarati. Many files at once does one job for a whole pile of files.
 
+## Ask Claude
+Add your own Anthropic key in Settings, then ask questions about the open document. Nothing is sent until you ask.
+
 ## Shortcuts
 Press Ctrl+K and type what you want to do.`;
 export async function guide() {

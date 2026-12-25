@@ -1,19 +1,19 @@
-**Side panels now open from the top**
+**Ask Claude**
 
-- Phone, top left: pages, contents and bookmarks
-- Phone, top right: search, comments, and the sidebar with every tool
-- Save is now in the sidebar, next to Save as, Open and Share. It turns gold when there is something to save
-- Tap beside a panel to close it
-- The logo is gone while a file is open, which leaves more room for the file name and buttons. Home has its own button
-- Settings has a button at the top right of the home screen
-- The editing toolbar on phones has one button fewer, so the others have more room
+- Ask questions about the open PDF: summaries, explanations, quizzes, or "where does it say…". Answers link to the page
+- Claude can also search, highlight, add notes, text and stamps, and fill in forms when you ask. Its marks are signed "Claude", and one button removes them
+- Select words and press the sparkle to ask about just that
+- It is off until you add your own Anthropic key in Settings > Ask Claude. Anthropic charges for use, separately from a Claude subscription. The key is stored encrypted on your device where the system allows it
+- Nothing is sent until you ask. Then the text of that document, and pictures of pages Claude needs to see, go to Anthropic. See the [privacy notes](https://github.com/jemishmayani/Insula-PDF/blob/main/docs/PRIVACY.md)
 
-**Smooth movement**
+**Also new**
 
-- The highlight slides from one button to the next: tools, tabs, shapes, colours and settings
-- Panels, menus and sheets glide in and out, and groups in the sidebar unfold
-- One switch turns it all off: Settings > General > Animations. Until you touch it, it follows your device
+- Open a PDF from a web address or an arXiv link
+- Files open at the page where you stopped
+- Full screen reading
+- Drop a picture onto a page to place it there
+- Comments: undo all your changes to marks, or remove all marks at once
 
-New since 1.2: delete a selected area, and lighter drawing and scrolling. See the [1.2.1](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.2.1) and [1.2.0](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.2.0) notes.
+New in 1.2.2: side panels from the top bar, Save in the sidebar, and smooth movement with a switch. See the [1.2.2 notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.2.2).
 
 The installers are not signed with a paid certificate, so Windows and macOS show a warning the first time. The readme explains how to open them. To update, install over the old version: your settings and recent files stay.

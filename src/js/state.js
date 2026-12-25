@@ -33,11 +33,12 @@ export async function makeDoc(name, bytes, path, askPw) {
 export async function fill(doc, bytes) {
   const r = await importAnnots(bytes); if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
   const sid = await addSource(doc, r.bytes), pages = doc.src[sid].pages.map((_, i) => ({ id: uid(), sid, idx: i, rot: 0, crop: null }));
-  doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} };
+  doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} }; doc.first = doc.st.annots;
 }
 export function commit(patch, d = S.cur, quiet) { const old = d.st; d.undo.push(old); if (d.undo.length > 200) d.undo.shift(); d.redo = []; d.st = { ...old, ...patch }; changed(d, old, quiet); }
 export function changed(d, old, quiet) { d.dirty = true; host.setDirty(true); if (d === S.cur) { S.sel = S.sel.filter(i => d.st.annots.some(a => a.id === i)); if (old.pages !== d.st.pages) layout(); else drawAll(); if (!quiet) bus.panels(); bus.chrome(); } stash(d); }
-export function undo(back = true) { const d = S.cur; if (!d) return; const a = back ? d.undo : d.redo, b = back ? d.redo : d.undo; if (!a.length) return; const old = d.st; b.push(old); d.st = a.pop(); changed(d, old); if (old.form !== d.st.form) $$('.pg').forEach(e => { e.querySelector('.flds')?.remove(); if (e._key) fields(e); }); }
+export function undo(back = true) { const d = S.cur; if (!d) return; const a = back ? d.undo : d.redo, b = back ? d.redo : d.undo; if (!a.length) return; const old = d.st; b.push(old); d.st = a.pop(); changed(d, old); if (old.form !== d.st.form) refields(); }
+export const refields = () => $$('.pg').forEach(e => { e.querySelector('.flds')?.remove(); if (e._key) fields(e); });
 export const stamp = a => ({ id: uid(), author: cfg.author, created: Date.now(), modified: Date.now(), note: '', replies: [], ...a });
 export const addAnnots = (l, sel) => { l = l.map(stamp); if (sel) S.sel = l.map(a => a.id); commit({ annots: [...S.cur.st.annots, ...l] }); return l; };
 export const patchAnnots = (map, quiet) => commit({ annots: S.cur.st.annots.map(a => map[a.id] ? { ...a, ...map[a.id], modified: Date.now() } : a) }, S.cur, quiet);

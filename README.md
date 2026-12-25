@@ -21,7 +21,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 
 ## What it does
 
-- **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
+- **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), from your device or a web address, opening where you stopped, full screen, tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
 - **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too
 - **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy, delete or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
 - **Contents:** make or change the table of contents by hand, or let Insula find the headings
@@ -30,6 +30,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - **Protect:** AES-256 passwords, redaction that deletes what is underneath, and Smart redact, which finds emails, phone numbers, Aadhaar, PAN and card numbers for you to check
 - **Convert:** Word, Excel and PowerPoint to PDF; pictures and text to PDF; PDF to Word, pictures, text and CSV; compress; and make scans searchable in English, Hindi and Gujarati
 - **Pens:** Surface Pen, S Pen, Apple Pencil and drawing tablets, with pressure, palm rejection, and the eraser end or side button to rub out
+- **Ask Claude (optional):** ask questions about the open PDF, or have it highlight, comment and fill in forms. Needs your own Anthropic key, and is off until you add one
 - **Many files at once:** convert, compress, watermark, number, protect, clean or read scans in one go
 
 | Home | Dark mode |
@@ -52,7 +53,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 
 ## Privacy
 
-Everything happens on your device. There are no accounts, no ads and no analytics. The app goes online for one thing only: to look up the newest version number, when you press Check for updates or switch on the daily check. See the [privacy notes](docs/PRIVACY.md).
+Everything happens on your device, with no accounts, ads or analytics. The app goes online only when you ask: to check for updates, to open a PDF from a web address you type, and for Ask Claude, which sends the document you ask about to Anthropic using your own key. See the [privacy notes](docs/PRIVACY.md).
 
 ## Build it yourself
 
