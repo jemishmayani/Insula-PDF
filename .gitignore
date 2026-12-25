@@ -5,3 +5,4 @@ android/build/
 *.keystore
 .DS_Store
 tests/out/
+desktop/scan-mac

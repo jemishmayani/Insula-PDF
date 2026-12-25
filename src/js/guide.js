@@ -7,19 +7,19 @@ This guide is an ordinary PDF. Try every tool on it: nothing you do here matters
 Drag over any text to copy, highlight or listen to it. Press Ctrl+F to search. Page tint makes pages dark or warm for night reading.
 
 ## Annotate
-Press Edit to bring in the tools, and Done to go back to reading. Pick Highlight, then drag across words. Pick Pen and draw. Tick "Tidy my shapes" and a rough circle becomes a clean one. With a pen, the other end or the side button rubs out.
+Press Edit to bring in the tools, and Done to go back to reading. Pick Highlight, then drag across words. The mark waits: pull its two ends, change its colour, then tap anywhere else and it stays. Pick Pen and draw. Tick "Tidy my shapes" and a rough circle becomes a clean one. With a pen, the other end or the side button rubs out.
 Arrows, lines and shapes have a Customise button for their ends, curve, dashes and fill.
 Click anything you added to change it, move it, comment on it or delete it. Highlights made in Acrobat and most other apps can be changed here too.
 
 ## Edit
-Every tool, and Save, is in the sidebar: press All tools, or the three lines on a phone.
+Every tool is in the sidebar: press All tools, or the three lines on a phone. Changes to an open file are saved by themselves.
 Choose Edit text in the PDF and click a line to retype it. The old words are really removed from the file.
 The round plus button adds text, pictures, tables, QR codes, symbols and signatures.
 Select a part of the page with a box, an oval or a freehand line to move it, copy it, or save it as a picture.
 Choose Edit picture and click a photo to move, resize or delete it.
 
 ## Pages
-Drag pages into a new order. Rotate, delete, split, or insert pages from another file. The button at the top left shows pages, contents and bookmarks.
+Drag pages into a new order. Rotate, delete, split, or insert pages from another file. The button at the top left shows pages, contents and bookmarks. Contents can be added to any PDF.
 `, TWO = `## Fill and sign
 Forms can be filled in straight away. Draw your signature once and place it anywhere.
 A drawn signature is a picture. Sign with a certificate also shows whether anyone changed the file later.
@@ -36,8 +36,8 @@ PAN: ABCDE1234F
 ## Convert
 E-books open too: EPUB, MOBI, AZW3, FB2 and CBZ. Turn Word, Excel and PowerPoint files into PDFs. Turn a PDF into Word, pictures, text or a table file. Recognise text makes scans searchable in English, Hindi and Gujarati. Many files at once does one job for a whole pile of files.
 
-## Ask Claude
-Add your own Anthropic key in Settings, then ask questions about the open document. Nothing is sent until you ask.
+## Scan
+Scan with camera finds the page, straightens it and takes out the shadows. On a computer, Scan from a scanner works with USB and network scanners. Put the pages in order, choose the paper size, then make the PDF.
 
 ## Shortcuts
 Press Ctrl+K and type what you want to do.`;

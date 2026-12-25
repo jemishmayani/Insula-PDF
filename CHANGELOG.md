@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+Marks that wait for you, a built-in document scanner, paper scanners on computers, a new home page, saving by itself, and copies with or without annotations. Ask Claude is removed. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.3.0
 
-Ask Claude about a document with your own key, open a PDF from a web address, full screen reading, and files open where you stopped. See [the release notes](docs/RELEASE_NOTES.md).
+Ask Claude about a document with your own key, open a PDF from a web address, full screen reading, and files open where you stopped. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.3.0).
 
 ## 1.2.2
 

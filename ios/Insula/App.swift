@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import UniformTypeIdentifiers
 
 @main struct InsulaApp: App {
     private let host = Host()
@@ -16,13 +17,16 @@ struct WebScreen: UIViewRepresentable {
 }
 
 /// Shows the shared app from the bundle and connects it to files, sharing and printing.
-final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate, UIPencilInteractionDelegate {
+final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate, UIPencilInteractionDelegate, WKUIDelegate {
     private(set) lazy var web: WKWebView = {
         let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(self, forURLScheme: "insula")
         c.userContentController.add(self, name: "insula")
+        c.allowsInlineMediaPlayback = true; c.mediaTypesRequiringUserActionForPlayback = []
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.insula.pdf.claude"] as CFDictionary) // version 1.3 could keep a key here; 1.4 has no use for it
         let w = WKWebView(frame: .zero, configuration: c)
         w.navigationDelegate = self
+        w.uiDelegate = self
         w.scrollView.isScrollEnabled = false
         w.scrollView.contentInsetAdjustmentBehavior = .never
         w.isOpaque = false
@@ -32,7 +36,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         return w
     }()
     private let www = Bundle.main.resourceURL!.appendingPathComponent("src").standardizedFileURL
-    private var ready = false, waiting: [URL] = [], opened: [String: Data] = [:], asking: [String: URLSession] = [:], saving: (id: String, name: String)?, sheet: WKWebView?, sheetDone: (() -> Void)?
+    private var ready = false, waiting: [URL] = [], opened: [String: Data] = [:], picking: String?, saving: (id: String, name: String)?, sheet: WKWebView?, sheetDone: (() -> Void)?
 
     // Everything is served from the app bundle; nothing goes online.
     func webView(_ v: WKWebView, start t: WKURLSchemeTask) {
@@ -47,6 +51,8 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
     func webView(_ v: WKWebView, stop t: WKURLSchemeTask) {}
     func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler d: @escaping (WKNavigationActionPolicy) -> Void) { d(["insula", "blob", "about"].contains(a.request.url?.scheme ?? "") ? .allow : .cancel) }
 
+    /// The built-in document scanner: the camera only, and only for the app's own page. iOS still asks the person itself.
+    func webView(_ v: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler d: @escaping (WKPermissionDecision) -> Void) { d(o.protocol == "insula" && type == .camera ? .grant : .deny) }
     func pencilInteractionDidTap(_ i: UIPencilInteraction) { web.evaluateJavaScript("insulaMenu('pentoggle')") }
     func take(_ u: URL) { waiting.append(u); if ready { flush() } }
     private func flush() {
@@ -83,17 +89,16 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
             let s = UIActivityViewController(activityItems: [u], applicationActivities: nil); s.popoverPresentationController?.sourceView = web; s.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.midX, y: 60, width: 1, height: 1); top?.present(s, animated: true); reply(id, true)
         case "print":
             if let s = b["data"] as? String, let d = Data(base64Encoded: s) { let p = UIPrintInteractionController.shared; p.printingItem = d; p.present(animated: true) }; reply(id, true)
-        // Ask Claude. The key stays in the keychain and is never handed back to the page. Requests can only go to Anthropic.
-        case "keyHas": reply(id, Vault.read() != nil)
-        case "keySave": let k = b["key"] as? String ?? ""; 
-            if k.isEmpty { reply(id, Vault.clear()) } else if k.range(of: "^sk-ant-[A-Za-z0-9_-]{20,300}$", options: .regularExpression) == nil { reply(id, false) } else if Vault.save(k) { reply(id, true) } else { reply(id, "session") }
-        case "ask":
-            let told: (String, String) -> Void = { w, v in DispatchQueue.main.async { self.web.evaluateJavaScript("insulaAsk(\(self.quote(id)),\(self.quote(w)),\(self.quote(v)))") } }
-            guard let k = Vault.read(), let s = b["body"] as? String else { told("fail", "no key"); return }
-            var q = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 180); q.httpMethod = "POST"; q.httpBody = s.data(using: .utf8)
-            q.setValue(k, forHTTPHeaderField: "x-api-key"); q.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version"); q.setValue("application/json", forHTTPHeaderField: "content-type")
-            let t = Talk(told) { [weak self] in DispatchQueue.main.async { self?.asking[id] = nil } }, u = URLSession(configuration: .ephemeral, delegate: t, delegateQueue: nil); asking[id] = u; u.dataTask(with: q).resume(); u.finishTasksAndInvalidate()
-        case "askStop": if let o = b["of"] as? String { asking.removeValue(forKey: o)?.invalidateAndCancel() }; reply(id, true)
+        case "pick": // the file list. Files are opened in place, so changes can go back into them; the path is a bookmark that survives a restart
+            let ext = (b["accept"] as? String ?? "").split(separator: ",").map(String.init); var t: [UTType] = ext.compactMap { $0.hasPrefix(".") ? UTType(filenameExtension: String($0.dropFirst())) : $0 == "image/*" ? .image : UTType(mimeType: $0) }; if t.isEmpty { t = [.data] }
+            picking = id; let p = UIDocumentPickerViewController(forOpeningContentTypes: Array(Set(t)), asCopy: false); p.allowsMultipleSelection = b["many"] as? Bool ?? false; p.delegate = self; top?.present(p, animated: true)
+        case "write": // autosave: into a file that was opened here, unless it is no longer the size Insula last read or wrote
+            guard let s = b["path"] as? String, let m = Data(base64Encoded: s), let x = b["data"] as? String, let d = Data(base64Encoded: x) else { reply(id, false); return }
+            var stale = false; guard let u = try? URL(resolvingBookmarkData: m, bookmarkDataIsStale: &stale) else { reply(id, false); return }
+            let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            guard let n = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? NSNumber else { reply(id, false); return }
+            let want = b["size"] as? Int ?? 0; if want >= 0 && n.intValue != want { reply(id, "changed"); return }
+            var done = false, e: NSError?; NSFileCoordinator().coordinate(writingItemAt: u, options: .forReplacing, error: &e) { to in done = (try? d.write(to: to)) != nil }; reply(id, done)
         case "grab": // a PDF from an address the person typed: secure addresses only, and only if it really is a PDF
             guard let s = b["url"] as? String, let u = URL(string: s), u.scheme?.lowercased() == "https" else { reply(id, "secure"); return }
             var q = URLRequest(url: u, timeoutInterval: 60); q.setValue("application/pdf,*/*;q=.5", forHTTPHeaderField: "Accept")
@@ -130,25 +135,13 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         v.loadHTMLString(html, baseURL: nil)
     }
     func webView(_ v: WKWebView, didFinish n: WKNavigation!) { if v === sheet, let f = sheetDone { sheetDone = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { f() } } }
-    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { if let s = saving { saving = nil; reply(s.id, true) } }
-    func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { if let s = saving { saving = nil; reply(s.id, false) } }
-}
-
-/// Passes the pieces of Claude's answer on as they arrive.
-final class Talk: NSObject, URLSessionDataDelegate {
-    private let told: (String, String) -> Void, over: () -> Void
-    init(_ t: @escaping (String, String) -> Void, _ o: @escaping () -> Void) { told = t; over = o }
-    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive r: URLResponse, completionHandler h: @escaping (URLSession.ResponseDisposition) -> Void) { told("head", String((r as? HTTPURLResponse)?.statusCode ?? 0)); h(.allow) }
-    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive d: Data) { told("data", d.base64EncodedString()) }
-    func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest q: URLRequest, completionHandler h: @escaping (URLRequest?) -> Void) { h(nil) }
-    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) { if let e = e { told("fail", e.localizedDescription) } else { told("end", "") }; over() }
-}
-
-/// The person's Anthropic key, in the keychain of this device only.
-enum Vault {
-    private static let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.insula.pdf.claude", kSecAttrAccount as String: "key"]
-    private static var held: String? // only when the keychain refuses: kept until the app closes
-    static func read() -> String? { if let h = held { return h }; var g = q; g[kSecReturnData as String] = true; var o: CFTypeRef?; return SecItemCopyMatching(g as CFDictionary, &o) == errSecSuccess ? (o as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil }
-    static func save(_ k: String) -> Bool { _ = clear(); var a = q; a[kSecValueData as String] = Data(k.utf8); a[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly; let ok = SecItemAdd(a as CFDictionary, nil) == errSecSuccess; held = ok ? nil : k; return ok }
-    static func clear() -> Bool { let had = held != nil; held = nil; let s = SecItemDelete(q as CFDictionary); return had || s == errSecSuccess || s == errSecItemNotFound }
+    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) {
+        if let id = picking { picking = nil; var l: [[String: String]] = []
+            for x in u { let ok = x.startAccessingSecurityScopedResource(); defer { if ok { x.stopAccessingSecurityScopedResource() } }
+                guard let d = try? Data(contentsOf: x) else { continue }; let k = UUID().uuidString; opened[k] = d
+                let w = FileManager.default.isWritableFile(atPath: x.path) ? (try? x.bookmarkData(options: .minimalBookmark))?.base64EncodedString() : nil
+                l.append(["name": x.lastPathComponent, "url": "insula://app/__open/" + k, "path": w ?? ""]) }
+            reply(id, (try? JSONSerialization.data(withJSONObject: l)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"); return }
+        if let s = saving { saving = nil; reply(s.id, true) } }
+    func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { if let id = picking { picking = nil; reply(id, "[]"); return }; if let s = saving { saving = nil; reply(s.id, false) } }
 }

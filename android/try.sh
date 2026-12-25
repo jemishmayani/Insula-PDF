@@ -13,7 +13,9 @@ R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || ! adb shell pidof com.insula.pdf > /dev/null; then echo "::error::android: the app crashed: $(grep -A4 'FATAL EXCEPTION' /tmp/log.txt | tr '\n' ' ' | cut -c1-600)"; exit 1; fi
 case "$R" in *"pages=3"*"Test page 2 Foot 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
 case "$R" in *"words=480/480"*"heads=Chapter 1@"*"Chapter 3@"*) ;; *) echo "::error::android: drawing a book lost something: $R"; exit 1;; esac
-case "$R" in *"key=true,true,false"*"ask=401,true"*"grab=ok,notpdf,secure"*) ;; *) echo "::error::android: key, Ask Claude or web address failed: $R"; exit 1;; esac
+case "$R" in *"cam=true"*"edge=ok:made"*"grab=ok,notpdf,secure"*) ;; *) echo "::error::android: camera, page finding or web address failed: $R"; exit 1;; esac
+# The document scanner: allow the camera, open it, and take a picture of the screen (the virtual phone shows a pretend room).
+adb shell pm grant com.insula.pdf android.permission.CAMERA; adb logcat -c; adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez scan true; sleep 14; pic scan; adb logcat -d | grep -E "chromium.*(camera|NotAllowed|NotFound|NotReadable)" | tail -3
 /usr/bin/python3 - <<'P' || { echo "::error::android: part of the screen stayed empty after the keyboard closed"; exit 1; }
 import subprocess,sys
 from PIL import Image

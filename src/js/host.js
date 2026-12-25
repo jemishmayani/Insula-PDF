@@ -6,19 +6,22 @@ window.insulaReply = (id, v) => { waits[id]?.(v); delete waits[id]; };
 const ask = (msg, extra = {}) => new Promise(r => { const id = String(++seq); waits[id] = r; I.postMessage({ id, msg, ...extra }); });
 const bytesOf = async d => d instanceof Blob ? new Uint8Array(await d.arrayBuffer()) : typeof d === 'string' ? new TextEncoder().encode(d) : d;
 export const kind = D ? 'desktop' : A ? 'android' : I ? 'ios' : 'web';
-export function pickFiles(accept, multiple, capture) { // -> [{name, data, path?}]
-  if (D && !capture) return D.open(accept, multiple);
-  return new Promise(r => { const f = document.getElementById('file'); f.value = ''; f.accept = accept; f.multiple = !!multiple; capture ? f.setAttribute('capture', 'environment') : f.removeAttribute('capture'); f.onchange = async () => r(await readFiles(f.files)); f.oncancel = () => r([]); f.click(); });
+export function pickFiles(accept, multiple) { // -> [{name, data, path?}]
+  if (D) return D.open(accept, multiple); const got = async l => Promise.all(l.map(async f => ({ name: f.name, path: f.path || null, data: new Uint8Array(await (await fetch(f.url)).arrayBuffer()) })));
+  if (A?.pick) return new Promise(r => { const id = String(++seq); waits[id] = r; A.pick(id, accept, !!multiple); }).then(v => got(JSON.parse(v || '[]'))); if (I) return ask('pick', { accept, many: !!multiple }).then(v => got(JSON.parse(v || '[]')));
+  return new Promise(r => { const f = document.getElementById('file'); f.value = ''; f.accept = accept; f.multiple = !!multiple; f.onchange = async () => r(await readFiles(f.files)); f.oncancel = () => r([]); f.click(); });
 }
 export const readFiles = l => Promise.all([...l].map(async f => ({ name: f.name, path: D?.pathOf(f) || null, data: new Uint8Array(await f.arrayBuffer()) })));
 // Saves a file. Returns {path,name} once written, or null if the person cancelled.
 export async function save(name, data, path) {
   const b = await bytesOf(data);
-  if (D) return D.save(name, b, path || null);
-  if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = v => r(v ? { name: v } : null); A.finish(id, path || ''); }); }
+  if (D) return D.save(name, b, path || null); if (path && (A || I) && await write(path, b, -1) === true) return { name, path };
+  if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = v => r(v ? v[0] === '{' ? JSON.parse(v) : { name: v } : null); A.finish(id, ''); }); }
   if (I) { const v = await ask('save', { name, data: toB64(b) }); return v ? { name } : null; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); return { name };
 }
+// Autosave: writes to a file that is already open here, without any box. Gives true, false (cannot be written) or 'changed' (another program changed it; size is what it was).
+export async function write(path, b, size) { if (D) return D.write(path, b, size); if (A) { const id = String(++seq); A.begin(id, 'part.pdf'); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = r; A.write(id, path, size); }); } if (I) return ask('write', { path, size, data: toB64(b) }); return window.insulaTestWrite ? window.insulaTestWrite(path, b, size) : false; }
 export async function share(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); A.share(id); } else if (I) await ask('share', { name, data: toB64(b) }); }
 export const canShare = !!(A || I), nativePrint = !!(A || I);
 export async function print(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); A.print(id); } else await ask('print', { name, data: toB64(b) }); }
@@ -29,7 +32,7 @@ export const speech = {
   stop() { A ? A.hush() : window.speechSynthesis?.cancel(); }
 };
 export function onFiles(cb) { // files handed to the app by the operating system
-  D?.onOpen(cb); window.insulaOpen = async (name, url) => { const r = await fetch(url); cb([{ name, data: new Uint8Array(await r.arrayBuffer()), path: null }]); }; A?.ready(); if (I) ask('ready');
+  D?.onOpen(cb); window.insulaOpen = async (name, url, path) => { const r = await fetch(url); cb([{ name, data: new Uint8Array(await r.arrayBuffer()), path: path || null }]); }; A?.ready(); if (I) ask('ready');
 }
 export const onMenu = cb => { D?.onMenu(cb); window.insulaMenu = cb; };
 export const setDirty = v => { D?.dirty(v); A?.dirty(!!v); };
@@ -47,17 +50,11 @@ export async function htmlPdf(html, w, h, margin) { // with a margin, the engine
   if (A) { const id = String(++seq); A.begin(id, 'page.html'); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); r = await new Promise(ok => { waits[id] = ok; A.pdf(id, w, h, margin?.x || 0, margin?.y || 0); }); }
   else if (I) r = await ask('pdf', { data: toB64(b), w, h, mx: margin?.x || 0, my: margin?.y || 0 }); else if (window.insulaTestPdf) return new Uint8Array(await window.insulaTestPdf(html, w, h)); if (!r) throw new Error('this device could not draw the pages'); return new Uint8Array(await (await fetch(r)).arrayBuffer());
 }
-// Ask Claude. The native part holds the key and is the only one that can use it, and only towards api.anthropic.com.
-const talks = {}; window.insulaAsk = (id, what, v) => talks[id]?.(what, v); D?.onAsk?.((id, what, v) => talks[id]?.(what, v));
-export const claude = {
-  can: !!(D?.ask || A?.ask || I || window.insulaTestAsk),
-  hasKey: async () => D ? D.hasKey() : A ? A.keyHas() : I ? !!(await ask('keyHas')) : !!window.insulaTestAsk,
-  setKey: async k => D ? D.setKey(k) : A ? A.keySave(k) : I ? await ask('keySave', { key: k }) : true, // '' removes it
-  // Sends one request; calls head(status), then data(bytes) for each piece. Resolves with '' when it ended well, or with what went wrong.
-  ask: (body, head, data, signal) => new Promise(ok => { const id = 'a' + (++seq); talks[id] = (w, v) => { if (w === 'head') head(+v); else if (w === 'data') data(typeof v === 'string' ? Uint8Array.from(atob(v), c => c.charCodeAt(0)) : new Uint8Array(v)); else { delete talks[id]; ok(w === 'fail' ? String(v || 'failed') : ''); } }; const stop = () => { if (D) D.askStop(id); else if (A) A.askStop(id); else if (I) ask('askStop', { of: id }); talks[id]?.('fail', 'stopped'); }; signal?.addEventListener('abort', stop, { once: true }); if (D) D.ask(id, body); else if (A) A.ask(id, body); else if (I) I.postMessage({ id, msg: 'ask', body }); else window.insulaTestAsk(body, (w, v) => talks[id]?.(w, v)); })
-};
 // Downloads a PDF from an address that the person typed. Returns bytes, or a word that says what went wrong.
 export async function grab(url) { if (D) { const r = await D.grab(url); return typeof r === 'string' ? r : new Uint8Array(r); } if (!A && !I) return window.insulaTestGrab ? new Uint8Array(await window.insulaTestGrab(url)) : 'offline'; const r = await (A ? new Promise(r => { const id = String(++seq); waits[id] = r; A.grab(id, url); }) : ask('grab', { url })); return !r || !String(r).includes('/__open/') ? r || 'offline' : new Uint8Array(await (await fetch(r)).arrayBuffer()); }
 export const full = on => { if (A) A.full(on); else if (I) ask('full', { on }); else if (on) document.documentElement.requestFullscreen?.().catch(() => { }); else if (document.fullscreenElement) document.exitFullscreen(); };
 export const pickFolder = () => D ? D.folder() : Promise.resolve(null), canFolder = !!D; // -> {path, name}
 export const saveIn = (dir, name, data) => bytesOf(data).then(b => D.saveIn(dir, name, b));
+// Paper scanners, on computers. Pages arrive one at a time as pictures.
+export const scanners = D?.scanners ? { find: extra => D.scanners(extra), scan: (id, o, page) => { D.onScanPage(b => page(new Uint8Array(b))); return D.scan(id, o); }, stop: () => D.scanStop() } : window.insulaTestScanners || null;
+export const mobile = !!(A || I);

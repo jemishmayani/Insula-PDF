@@ -333,6 +333,7 @@ export async function imagesPdf(list) { // [{url,w,h}]
 // Some web engines add an empty sheet after every page. Keeps the first of each group, so there are exactly n pages.
 // A sheet drawn taller than asked is trimmed from the bottom to h points.
 export async function firstSheets(b, n, h) { const s = await loadLib(b), t = s.getPageCount(); let k = t / n, cut = false; for (const p of s.getPages()) { const m = p.getMediaBox(); if (m.height > h + 9) { cut = true; for (const f of ['setMediaBox', 'setCropBox']) p[f](m.x, m.y + m.height - h, m.width, h); } } if (t < n || k % 1) k = 1; if (k === 1) return cut ? saveLib(s) : b; const p = await PDFDocument.create(); for (const c of await p.copyPages(s, [...Array(n).keys()].map(i => i * k))) p.addPage(c); return saveLib(p); }
+export async function keepPages(b, l) { const s = await loadLib(b), k = new Set(l); for (let i = s.getPageCount() - 1; i >= 0; i--) if (!k.has(i)) s.removePage(i); gc(s); return saveLib(s); }
 export async function dropLast(b) { const s = await loadLib(b); s.removePage(s.getPageCount() - 1); gc(s); return saveLib(s); }
 export async function mergeBytes(list) { const p = await PDFDocument.create(); for (const b of list) { const s = await loadLib(b); for (const c of await p.copyPages(s, s.getPageIndices())) p.addPage(c); } return saveLib(p); }
 // Re-encodes photos inside the file at a lower size; text stays as text.

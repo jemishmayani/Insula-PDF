@@ -22,16 +22,19 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 ## What it does
 
 - **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), from your device or a web address, opening where you stopped, full screen, tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
-- **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too
+- **Mark up:** highlight, underline, strikethrough, notes with replies, text, callouts, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too. One list shows every annotation, another only the comments. Changes are saved by themselves
 - **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy, delete or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
-- **Contents:** make or change the table of contents by hand, or let Insula find the headings
+- **Contents:** make or change the table of contents of any PDF by hand, or let Insula find the headings; chapters fold
 - **Pages:** reorder, rotate, delete, duplicate, extract, split, merge, insert, and remove blank pages
 - **Fill and sign:** fill in forms, make form fields, and draw, type or photograph a signature. Sign with a certificate file, or on Windows with a certificate or USB token, and check the signatures in a file
 - **Protect:** AES-256 passwords, redaction that deletes what is underneath, and Smart redact, which finds emails, phone numbers, Aadhaar, PAN and card numbers for you to check
 - **Convert:** Word, Excel and PowerPoint to PDF; pictures and text to PDF; PDF to Word, pictures, text and CSV; compress; and make scans searchable in English, Hindi and Gujarati
 - **Pens:** Surface Pen, S Pen, Apple Pencil and drawing tablets, with pressure, palm rejection, and the eraser end or side button to rub out
-- **Ask Claude (optional):** ask questions about the open PDF, or have it highlight, comment and fill in forms. Needs your own Anthropic key, and is off until you add one
-- **Many files at once:** convert, compress, watermark, number, protect, clean or read scans in one go
+- **Scan with the camera:** a built-in document scanner that finds the page, takes the photo when you hold still, straightens it and cleans it up, with crop, looks for paper, whiteboards and X-ray films, and many pages in a row
+- **Scan from a scanner (Windows, macOS and Linux):** USB scanners through their driver, and most network scanners without one, from the glass or the feeder
+- **Photos to PDF:** put pages in order, turn and crop them, and choose the paper size, margins and quality
+- **Share, print or save a copy** with your marks, without them, or with the marks fixed onto the page; all pages, some of them, or only the annotated ones
+- **Many files at once:** convert, merge, compress, watermark, number, turn, protect, unlock, clean or read scans in one go
 
 | Home | Dark mode |
 |---|---|
@@ -50,10 +53,12 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - Word export keeps the text and headings, not the full layout.
 - Books are laid out as pages when they open, so you can mark them up and save them as PDF. Changing the text size lays the book out again and removes the marks. Books with copy protection (DRM), and CBR and DjVu files, cannot be opened.
 - If Microsoft Office (on Windows) or LibreOffice is installed, Insula uses it to turn Office files into PDFs, with the exact layout. Otherwise it draws them itself: text, tables, pictures and most shapes come out well, but charts are left out and complex layouts can shift. Old .doc, .xls and .ppt files need one of those programs.
+- Scanning works through the scanner's own Windows (WIA), macOS or Linux (SANE) driver, or through AirScan (eSCL) on the network. A scanner that has only a TWAIN driver is not supported.
+- Files that are signed, marked for redaction, read-only, or changed by another program are not saved by themselves. Insula tells you, and you save them yourself.
 
 ## Privacy
 
-Everything happens on your device, with no accounts, ads or analytics. The app goes online only when you ask: to check for updates, to open a PDF from a web address you type, and for Ask Claude, which sends the document you ask about to Anthropic using your own key. See the [privacy notes](docs/PRIVACY.md).
+Everything happens on your device, with no accounts, ads or analytics. The app goes online only when you ask: to check for updates, and to open a PDF from a web address you type. Looking for a scanner asks only your own network. See the [privacy notes](docs/PRIVACY.md).
 
 ## Build it yourself
 
