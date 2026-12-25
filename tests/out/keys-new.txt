@@ -1,0 +1,10 @@
+KEYS new Current WebView Update Service state
+KEYS new start ok bottom bar ends at 95% 
+KEYS new enter ok bottom bar ends at 95% mInputShown=false
+KEYS new back ok bottom bar ends at 95% mInputShown=false
+KEYS new home ok bottom bar ends at 95% mInputShown=false
+KEYS new sleep ok bottom bar ends at 95% mInputShown=false
+KEYS new recents ok bottom bar ends at 95% mInputShown=false
+KEYS new turned ok bottom bar ends at 95% mInputShown=false
+KEYS new beside ok bottom bar ends at 95% mInputShown=false
+KEYS new quick ok bottom bar ends at 95% mInputShown=false
