@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
     }
     private void compare() {
         if (root == null || web == null || isFinishing()) return;
-        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&!a.readOnly&&(a.isContentEditable||a.tagName=='TEXTAREA'||a.tagName=='INPUT'&&!/^(checkbox|radio|button|range|color|file|submit)$/.test(a.type))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-3),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
+        web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&!a.readOnly&&(a.isContentEditable||a.tagName=='TEXTAREA'||a.tagName=='INPUT'&&!/^(checkbox|radio|button|range|color|file|submit)$/.test(a.type))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-1),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
             String[] n = r == null ? new String[0] : r.replace("\"", "").split(" "); if (n.length != 4 || isFinishing()) return; WindowInsets i = root.getRootWindowInsets();
             // Nobody is typing, so there is no keyboard to make room for, even when Android still says so. It is also told to go, in case an empty one was left on the screen.
             boolean keys = n[0].equals("1") || SystemClock.uptimeMillis() - asked < 350; if (i != null) { fill(i, keys); if (!keys && Build.VERSION.SDK_INT >= 30 && Space.typing(i)) { android.util.Log.i("insula", "FIT a keyboard was left open"); hideKeys(); } }
@@ -100,12 +100,12 @@ public class MainActivity extends Activity {
             android.util.Log.i("insula", "FIT the page has another height: " + now); if (nudges++ < 4) nudge(nudges > 2);
         } });
     }
-    /** The heights agree, but the page may still not have been drawn down there: that part of the screen is then pure black, which the app never uses. */
+    /** The heights agree, but the page may still not have been drawn down there: that part of the screen is then pure black. The page keeps a thin line in its own colour at the very bottom (#edge), which is never black. */
     private void painted() {
-        final int h = web.getHeight(), w = web.getWidth(), strip = h / 12; if (w < 50 || strip < 20 || !hasWindowFocus()) return; int[] at = new int[2]; web.getLocationInWindow(at);
-        final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(12, 6, android.graphics.Bitmap.Config.ARGB_8888);
+        final int h = web.getHeight(), w = web.getWidth(), strip = 2; if (w < 50 || h < 50 || !hasWindowFocus()) return; int[] at = new int[2]; web.getLocationInWindow(at);
+        final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(12, 2, android.graphics.Bitmap.Config.ARGB_8888);
         try { PixelCopy.request(getWindow(), new android.graphics.Rect(at[0], at[1] + h - strip, at[0] + w, at[1] + h), b, new PixelCopy.OnPixelCopyFinishedListener() { @Override public void onPixelCopyFinished(int r) {
-            if (r != PixelCopy.SUCCESS || isFinishing()) return; int[] c = new int[72]; b.getPixels(c, 0, 12, 0, 0, 12, 6); b.recycle(); for (int x : c) if ((x >> 16 & 255) + (x >> 8 & 255) + (x & 255) > 9) { nudges = 0; return; }
+            if (r != PixelCopy.SUCCESS || isFinishing()) return; int[] c = new int[24]; b.getPixels(c, 0, 12, 0, 0, 12, 2); b.recycle(); for (int x : c) if ((x >> 16 & 255) + (x >> 8 & 255) + (x & 255) > 9) { nudges = 0; return; }
             android.util.Log.i("insula", "FIT the bottom of the page is not drawn"); if (nudges++ < 4) nudge(nudges > 2);
         } }, new Handler(Looper.getMainLooper())); } catch (IllegalArgumentException e) { }
     }
