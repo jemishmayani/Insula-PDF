@@ -32,7 +32,12 @@ for k in 1 2; do adb logcat -c; adb shell am force-stop $P; adb shell am start -
   for i in 1 2 3; do adb shell input swipe $((W/2)) $((H*4/10)) $((W/2)) $((H*38/100)) 200; sleep 3; done; check mended$k; adb logcat -d | grep -oE 'FIT .*' | tail -6 | tee -a $O/keys-$N.txt; done
 # The page's own process is stopped on purpose: the same file has to come back by itself.
 adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $A --ez guide true --ez crash true >/dev/null; sleep 13; adb exec-out screencap -p > $O/keys-$N-fall1.png; sleep 22; adb exec-out screencap -p > $O/keys-$N-fall2.png
-W2=$(adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -c 'Insula guide'); V=$(adb shell pidof $P | wc -w); if [ "$W2" -ge 1 ] && [ "$V" -ge 1 ]; then R=ok; else R=LOST; bad=1; fi; echo "KEYS $N crash $R file on screen: $W2, app running: $V" | tee -a $O/keys-$N.txt
+F=$(adb logcat -d | grep -c 'FIT the page process stopped'); V=$(adb shell pidof $P | wc -w); D=$(/usr/bin/python3 - $O/keys-$N-fall1.png $O/keys-$N-fall2.png <<'P'
+import sys
+from PIL import Image, ImageChops, ImageStat
+a,b=[Image.open(f).convert('L') for f in sys.argv[1:]]; w,h=a.size; c=(0,h//12,w,h*9//10); print(round(ImageStat.Stat(ImageChops.difference(a.crop(c),b.crop(c))).mean[0]))
+P
+); if [ "$F" -ge 1 ] && [ "$V" -ge 1 ] && [ "$D" -le 6 ]; then R=ok; else R=LOST; bad=1; fi; echo "KEYS $N crash $R page process stopped: $F, app running: $V, screen differs by $D" | tee -a $O/keys-$N.txt
 for l in RUNNING_LOW COMPLETE; do adb shell am send-trim-memory $P $l 2>&1 | head -1; sleep 2; done; check trimmed
 adb logcat -d | grep -A4 'FATAL EXCEPTION' | tee -a $O/keys-$N.txt | grep -q . && bad=1
 [ "$2" = soft ] && exit 0; [ $bad = 0 ] || { echo "::error::android: the screen was not whole, or a file did not come back: $(grep -E 'SHORT|LOST' $O/keys-$N.txt | tr '\n' '|')"; exit 1; }

@@ -278,7 +278,7 @@ public class MainActivity extends Activity {
     }
     /** The page's own process has stopped: a fault, or the phone needed the memory. The screen is built again, and the page then opens the same files. */
     private boolean lost(RenderProcessGoneDetail d) {
-        if (gone || isFinishing()) return true; gone = true; Trouble.write(this, "page process " + (d.didCrash() ? "crashed" : "closed by the system for memory")); root.removeCallbacks(check);
+        if (gone || isFinishing()) return true; gone = true; android.util.Log.i("insula", "FIT the page process stopped, starting again"); Trouble.write(this, "page process " + (d.didCrash() ? "crashed" : "closed by the system for memory")); root.removeCallbacks(check);
         root.post(new Runnable() { @Override public void run() { if (!isFinishing()) recreate(); } }); return true;
     }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if (web == null || gone || !ready) return; int n = level >= TRIM_MEMORY_UI_HIDDEN ? 2 : level >= TRIM_MEMORY_RUNNING_LOW ? 1 : 0; if (n > 0) js("window.insulaTrim&&insulaTrim(" + n + ")"); }
