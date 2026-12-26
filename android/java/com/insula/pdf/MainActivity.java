@@ -269,12 +269,14 @@ public class MainActivity extends Activity {
         /** Why the app is starting: "crash", "kill" (the phone had closed it to free memory) or "". */
         @JavascriptInterface public String again() { return why; }
         @JavascriptInterface public String trouble() { return Trouble.read(MainActivity.this); }
+        /** A light touch of the motor. Follows the phone's own setting for touch feedback. */
+        @JavascriptInterface public void tick() { runOnUiThread(new Runnable() { @Override public void run() { if (web != null) web.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } }); }
         @JavascriptInterface public void hush() { tts.stop(); }
         @JavascriptInterface public void dirty(boolean v) { dirty = v; }
     }
 
     @Override public void onBackPressed() {
-        web.evaluateJavascript("(function(){var l=document.querySelectorAll('dialog[open]'),d=l[l.length-1];if(d){d.close();return 1}if(window.insulaBack)return insulaBack()?1:0;return 0})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) { if (!"1".equals(r)) moveTaskToBack(true); } });
+        web.evaluateJavascript("(function(){var l=document.querySelectorAll('dialog[open]'),d=l[l.length-1];if(d){if(!(d._back&&d._back()))d.close();return 1}if(window.insulaBack)return insulaBack()?1:0;return 0})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) { if (!"1".equals(r)) moveTaskToBack(true); } });
     }
     /** The page's own process has stopped: a fault, or the phone needed the memory. The screen is built again, and the page then opens the same files. */
     private boolean lost(RenderProcessGoneDetail d) {

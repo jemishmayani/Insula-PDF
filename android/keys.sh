@@ -11,11 +11,11 @@ check() { sleep 4; adb exec-out screencap -p > $O/keys-$N-$1.png; R=$(/usr/bin/p
 import sys
 from PIL import Image
 i=Image.open(sys.argv[1]).convert('L'); w,h=i.size
-# The bottom bar holds icons and words: rows with contrast. The lowest such row has to be close to the bottom of the screen (above the system's own bar).
-f=lambda y:(lambda r:max(r)-min(r))([i.getpixel((x,y)) for x in range(w//12,w//4)])
-print(max([y for y in range(h//3,h*96//100) if f(y)>40] or [0])*100//h)
+# The gold Edit button sits near the bottom of the page. Its lowest row tells how much of the screen the page fills.
+j=Image.open(sys.argv[1]).convert('RGB'); g=lambda c:c[0]>225 and 160<c[1]<205 and c[2]<90
+print(max([y for y in range(h//4,h,2) if sum(g(j.getpixel((x,y))) for x in range(w*3//4,w,4))>4] or [0])*100//h)
 P
-); T=ok; [ "$R" -lt 86 ] && { T=SHORT; case "$1" in enter|back|beside|quick|mended*|trimmed) bad=1;; esac; }; echo "KEYS $N $1 $T bottom bar ends at $R% $K" | tee -a $O/keys-$N.txt; }
+); T=ok; [ "$R" -lt 84 ] && { T=SHORT; case "$1" in enter|back|beside|quick|mended*|trimmed) bad=1;; esac; }; echo "KEYS $N $1 $T Edit button ends at $R% $K" | tee -a $O/keys-$N.txt; }
 rm -f $O/keys-$N.txt; adb shell am force-stop $P; adb shell settings put secure show_ime_with_hard_keyboard 1; adb shell settings put system accelerometer_rotation 0; adb shell am start -W -n $A --ez guide true >/dev/null; sleep 20
 echo "KEYS $N $(adb shell dumpsys webviewupdate | grep -i 'current webview' | head -1)" | tee -a $O/keys-$N.txt
 check start

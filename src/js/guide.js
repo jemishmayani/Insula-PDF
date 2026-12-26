@@ -12,10 +12,10 @@ Arrows, lines and shapes have a Customise button for their ends, curve, dashes a
 Click anything you added to change it, move it, comment on it or delete it. Highlights made in Acrobat and most other apps can be changed here too.
 
 ## Edit
-Every tool is in the sidebar: press All tools, or the three lines on a phone. Changes to an open file are saved by themselves.
+Every tool is in the sidebar: press All tools, or the three lines on a phone. Hold the toolbar to move it or change its tools. Changes to an open file are saved by themselves.
 Choose Edit text in the PDF and click a line to retype it. The old words are really removed from the file.
-While you type, select a few words to give only those another font, size or colour. The round plus button adds text, pictures, tables, QR codes, symbols and signatures.
-Select a part of the page with a box, an oval or a freehand line to move it, copy it, or save it as a picture.
+While you type, select a few words to give only those another font, size or colour. The round plus button adds pictures, tables, QR codes, symbols and signatures.
+Beside Edit PDF you can also select a part of the page with a box, an oval or a free line, to move it, copy it or save it as a picture. The Select tool at the start of the bar picks up only your own marks.
 Choose Edit picture and click a photo to move, resize or delete it.
 
 ## Pages

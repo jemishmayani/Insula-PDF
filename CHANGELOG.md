@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+A new look that follows your device, colours with meanings and study sheets, a toolbar you can move and arrange, dragging to put things in order, and a new header and search on phones. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.6.0
 
-Favourite pens, a one-row annotation bar on phones, recovery after a crash, smoother scrolling, a home screen that leads back to your PDF, and larger text. See [the release notes](docs/RELEASE_NOTES.md).
+Favourite pens, a one-row annotation bar on phones, recovery after a crash, smoother scrolling, a home screen that leads back to your PDF, and larger text. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.6.0).
 
 ## 1.5.2
 

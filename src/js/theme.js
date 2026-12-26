@@ -1,7 +1,8 @@
 // Runs before anything is drawn: picks light or dark, and explains itself on a phone whose web engine is too old.
 (function () {
   var c = {}; try { c = JSON.parse(localStorage.getItem('insula') || '{}'); } catch (e) { }
-  var dark = matchMedia('(prefers-color-scheme: dark)'), set = function (v) { var t = v || (dark.matches ? 'dark' : 'light'); document.documentElement.setAttribute('data-theme', t); if (window.InsulaAndroid && InsulaAndroid.look) InsulaAndroid.look(t === 'dark' ? '#171c21' : '#ffffff', t === 'dark'); };
+  var dark = matchMedia('(prefers-color-scheme: dark)'), set = function (v) { var t = v || (dark.matches ? 'dark' : 'light'); document.documentElement.setAttribute('data-theme', t); if (window.InsulaAndroid && InsulaAndroid.look) InsulaAndroid.look(t === 'dark' ? '#171c21' : '#ffffff', t === 'dark'); if (window.insulaDesktop && insulaDesktop.look) insulaDesktop.look(t === 'dark'); };
+  var D = window.insulaDesktop, W = window.webkit && webkit.messageHandlers; document.documentElement.setAttribute('data-os', D ? { win32: 'win', darwin: 'mac' }[D.platform] || 'linux' : window.InsulaAndroid ? 'android' : W ? 'ios' : 'web'); if (D && D.look) document.documentElement.classList.add('frame');
   window.insulaText = function (v) { c.ts = v; document.documentElement.style.setProperty('--ts', v || 1); }; if (c.ts) window.insulaText(c.ts);
   window.insulaTheme = function (v) { c.theme = v; set(v); }; set(c.theme);
   // Animations: follows the device until it is switched on or off in Settings.

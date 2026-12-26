@@ -116,6 +116,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
                 guard d.prefix(1024).range(of: Data("%PDF".utf8)) != nil else { self.reply(id, "notpdf"); return }
                 let k = UUID().uuidString; self.opened[k] = d; self.reply(id, "insula://app/__open/" + k)
             } }.resume()
+        case "tick": UISelectionFeedbackGenerator().selectionChanged(); reply(id, "")
         case "trouble": // what is known about earlier stops, for the problem report
             let i = ProcessInfo.processInfo; reply(id, "\(UIDevice.current.model), \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)\nMemory \(i.physicalMemory / 1_048_576) MB\n" + (UserDefaults.standard.stringArray(forKey: "stops") ?? []).joined(separator: "\n"))
         case "latest": // the version check, when the person asked for it

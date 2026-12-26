@@ -1,5 +1,5 @@
 // Insula PDF for Windows, macOS and Linux. The window shows the shared app; this file handles the disk, menus and printing.
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { execFile } = require('node:child_process');
 const SRC = path.join(__dirname, '..', 'src'), isPdf = p => /\.pdf$/i.test(p), opens = p => /\.(pdf|epub|mobi|azw3?|fb2|fbz|cbz)$/i.test(p);
 // Stop the browser engine's own update checks. This app goes online only when the person asks: the version check, and a PDF from an address they type. Looking for a scanner asks only the local network.
@@ -30,8 +30,13 @@ if (!app.requestSingleInstanceLock()) app.quit(); else {
     create();
   });
 }
+// The app's own bar is the title bar, as in other desktop programs. The system draws its window buttons over the end of it.
+const MAC = process.platform === 'darwin', FRAME = dark => ({ color: '#00000000', symbolColor: dark ? '#e9ecee' : '#171b20', height: 49 });
+ipcMain.on('look', (e, dark) => { mine(e); if (!win || win.isDestroyed()) return; win.setBackgroundColor(dark ? '#171c21' : '#ffffff'); if (!MAC) try { win.setTitleBarOverlay(FRAME(dark)); } catch { } });
+ipcMain.on('appMenu', (e, x, y) => { mine(e); if (!MAC) Menu.getApplicationMenu()?.popup({ window: win, x: Math.round(+x || 0), y: Math.round(+y || 0) }); });
 function create() {
-  win = new BrowserWindow({ width: 1320, height: 880, minWidth: 420, minHeight: 480, show: false, backgroundColor: '#0d1114', title: 'Insula PDF', icon: path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: process.platform === 'darwin' } });
+  const dark = nativeTheme.shouldUseDarkColors;
+  win = new BrowserWindow({ width: 1320, height: 880, minWidth: 420, minHeight: 480, show: false, backgroundColor: dark ? '#171c21' : '#ffffff', titleBarStyle: MAC ? 'hiddenInset' : 'hidden', titleBarOverlay: MAC ? { height: 49 } : FRAME(dark), ...(MAC ? { trafficLightPosition: { x: 16, y: 17 } } : {}), title: 'Insula PDF', icon: path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: process.platform === 'darwin' } });
   win.once('ready-to-show', () => win.show()); win.loadURL('app://insula/index.html'); win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault());
   // If the page's process stops, the window loads again and the page opens the same files. When that keeps happening, the person decides.
   let falls = []; win.webContents.on('render-process-gone', (_, d) => { if (d.reason === 'clean-exit' || win.isDestroyed()) return; stopped(`page process: ${d.reason}, code ${d.exitCode}`); ready = false; falls = falls.filter(t => Date.now() - t < 120000); falls.push(Date.now()); if (falls.length > 4 && dialog.showMessageBoxSync(win, { type: 'warning', message: 'Insula keeps stopping.', detail: 'Your files are kept under Recent. Settings has a problem report that you can copy.', buttons: ['Try again', 'Close Insula'], cancelId: 1 }) === 1) { dirty = false; win.destroy(); return; } setTimeout(() => { if (!win.isDestroyed()) win.loadURL('app://insula/index.html?again=crash'); }, 300); });

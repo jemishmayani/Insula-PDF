@@ -60,6 +60,7 @@ export const saveIn = (dir, name, data) => bytesOf(data).then(b => D.saveIn(dir,
 // Paper scanners, on computers. Pages arrive one at a time as pictures.
 export const scanners = D?.scanners ? { find: extra => D.scanners(extra), scan: (id, o, page) => { D.onScanPage(b => page(new Uint8Array(b))); return D.scan(id, o); }, stop: () => D.scanStop() } : window.insulaTestScanners || null;
 export const mobile = !!(A || I);
+export const tick = () => { try { A?.tick ? A.tick() : I && ask('tick').catch(() => { }); } catch { } }; // a light touch of the motor, if the phone has that switched on
 // Why the app is starting: 'crash' after it stopped by accident, 'kill' when the phone closed it to free memory, '' otherwise.
 export const again = () => { try { return A?.again ? A.again() : new URLSearchParams(location.search).get('again') || ''; } catch { return ''; } };
 export const trouble = async () => (A?.trouble ? A.trouble() : D?.trouble ? await D.trouble() : I ? await ask('trouble') : '') || ''; // what the system itself noted about earlier stops
