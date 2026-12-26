@@ -1,0 +1,19 @@
+KEYS now Current WebView Update Service state
+KEYS now start ok bottom bar ends at 93% 
+KEYS now enter ok bottom bar ends at 94% mInputShown=false
+KEYS now back ok bottom bar ends at 93% mInputShown=false
+KEYS now home ok bottom bar ends at 92% mInputShown=true
+KEYS now sleep1 ok bottom bar ends at 93% mInputShown=true
+KEYS now sleep2 ok bottom bar ends at 92% mInputShown=true
+KEYS now sleep3 ok bottom bar ends at 93% mInputShown=true
+KEYS now recents ok bottom bar ends at 92% mInputShown=true
+KEYS now turned ok bottom bar ends at 92% mInputShown=true
+KEYS now beside ok bottom bar ends at 93% mInputShown=true
+KEYS now quick ok bottom bar ends at 93% mInputShown=true
+KEYS now mended1 ok bottom bar ends at 93% mInputShown=true
+KEYS now mended2 ok bottom bar ends at 93% mInputShown=true
+FIT the bottom of the page is not drawn
+FIT the bottom of the page is not drawn
+FIT the bottom of the page is not drawn
+KEYS now crash ok page process stopped: 1, app running: 1, screen differs by 0
+KEYS now trimmed ok bottom bar ends at 93% mInputShown=true

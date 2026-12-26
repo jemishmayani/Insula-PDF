@@ -1,0 +1,39 @@
+PASS opens a file given on the command line 
+PASS opens for reading, without tools or a Save button 
+PASS a new mark waits, with two ends to pull 
+PASS highlights text 
+PASS saves by itself 
+PASS offers a copy with or without the marks 
+PASS makes copies with, without and with fixed marks 
+PASS replaces text for real 
+PASS saves over the original file 
+PASS keeps form answers 
+PASS writes a standard highlight 
+PASS redacts what it finds 
+PASS leaves no trace of redacted text 
+PASS deletes a page 
+PASS undo brings it back 
+PASS locks with a password 
+PASS recognises text in a scan 
+PASS signs with a certificate and notices changes 
+PASS turns docx into a PDF 
+PASS turns xlsx into a PDF 
+PASS turns pptx into a PDF 
+PASS opens the screen for many files 
+PASS writes a table of contents 
+PASS keeps the font of a line that is changed 
+PASS stores fonts, single-word styles and line thickness 
+PASS draws a book without losing words 
+PASS finds a page in a photo and straightens it 
+PASS refuses what is not a PDF 
+PASS opens an EPUB 
+PASS keeps arrows, shapes and tables editable after saving 
+PASS copies a selected area 
+PASS deletes a selected area, words included, and undo restores it 
+PASS looks for scanners 
+PASS lists the open files 
+PASS can ask GitHub for the latest version 
+PASS blocks every internet request 
+PASS no errors on the way 
+PASS comes back with the same file after a crash 
+PASS notes the crash for the problem report 
