@@ -6,7 +6,8 @@ at() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /
 tap() { set -- $(at "$1"); [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
 keys() { adb shell dumpsys input_method | grep -oE 'mInputShown=(true|false)' | head -1; }
-page() { adb shell input swipe $((W/2)) $((H*6/10)) $((W/2)) $((H*5/10)) 150; sleep 1; tap pno; sleep 3; K=$(keys); adb shell input text 2; sleep 1; }
+# The page number fades away by itself, so the tap can miss. Nothing is typed until the keyboard is really open.
+page() { for i in 1 2 3 4; do adb shell input swipe $((W/2)) $((H*6/10)) $((W/2)) $((H*5/10)) 150; sleep 1; tap pno; sleep 3; K=$(keys); [ "$K" = mInputShown=true ] && break; done; [ "$K" = mInputShown=true ] && adb shell input text 2; sleep 1; }
 check() { sleep 4; adb exec-out screencap -p > $O/keys-$N-$1.png; R=$(/usr/bin/python3 - $O/keys-$N-$1.png <<'P'
 import sys
 from PIL import Image
