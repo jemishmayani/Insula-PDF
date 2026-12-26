@@ -32,6 +32,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         w.isOpaque = false
         w.backgroundColor = UIColor(red: 0.051, green: 0.067, blue: 0.078, alpha: 1)
         w.load(URLRequest(url: URL(string: "insula://app/index.html")!))
+        NotificationCenter.default.addObserver(self, selector: #selector(lowMemory), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         let p = UIPencilInteraction(); p.delegate = self; w.addInteraction(p) // Apple Pencil: a double tap swaps pen and eraser
         return w
     }()
@@ -49,6 +50,13 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
         t.didReceive(data ?? Data()); t.didFinish()
     }
     func webView(_ v: WKWebView, stop t: WKURLSchemeTask) {}
+    /// The page's process stopped, most often because the device needed the memory. The page loads again and opens the same files.
+    func webViewWebContentProcessDidTerminate(_ v: WKWebView) {
+        guard v === web else { let f = sheetDone; sheetDone = nil; f?(); return }
+        ready = false; let d = UserDefaults.standard, f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"; d.set(Array(((d.stringArray(forKey: "stops") ?? []) + [f.string(from: Date()) + "  page process closed"]).suffix(30)), forKey: "stops")
+        web.load(URLRequest(url: URL(string: "insula://app/index.html?again=crash")!))
+    }
+    @objc private func lowMemory() { if ready { web.evaluateJavaScript("window.insulaTrim&&insulaTrim(1)") } }
     func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler d: @escaping (WKNavigationActionPolicy) -> Void) { d(["insula", "blob", "about"].contains(a.request.url?.scheme ?? "") ? .allow : .cancel) }
 
     /// The built-in document scanner: the camera only, and only for the app's own page. iOS still asks the person itself.
@@ -108,6 +116,8 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
                 guard d.prefix(1024).range(of: Data("%PDF".utf8)) != nil else { self.reply(id, "notpdf"); return }
                 let k = UUID().uuidString; self.opened[k] = d; self.reply(id, "insula://app/__open/" + k)
             } }.resume()
+        case "trouble": // what is known about earlier stops, for the problem report
+            let i = ProcessInfo.processInfo; reply(id, "\(UIDevice.current.model), \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)\nMemory \(i.physicalMemory / 1_048_576) MB\n" + (UserDefaults.standard.stringArray(forKey: "stops") ?? []).joined(separator: "\n"))
         case "latest": // the version check, when the person asked for it
             var q = URLRequest(url: URL(string: "https://api.github.com/repos/jemishmayani/Insula-PDF/releases/latest")!, timeoutInterval: 15); q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             URLSession(configuration: .ephemeral).dataTask(with: q) { d, r, _ in DispatchQueue.main.async { if (r as? HTTPURLResponse)?.statusCode == 200, let d = d, let s = String(data: d, encoding: .utf8) { self.reply(id, s) } else { self.reply(id, nil) } } }.resume()

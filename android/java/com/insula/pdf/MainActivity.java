@@ -33,8 +33,9 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsOk;
 
+    private static boolean gone, tested; private String why = "";
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b); Trouble.watch(this); why = gone || (b == null && Trouble.recent(this)) ? "crash" : b != null ? "kill" : ""; final boolean fresh = b == null && !gone; gone = false;
         for (File f : Files.dir(this).listFiles()) if (System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete();
         getSharedPreferences("claude", MODE_PRIVATE).edit().clear().commit(); try { java.security.KeyStore k = java.security.KeyStore.getInstance("AndroidKeyStore"); k.load(null); k.deleteEntry("insula.claude"); } catch (Exception e) { } // version 1.3 could keep a key here; 1.4 has no use for it
         web = new WebView(this);
@@ -53,6 +54,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return serve(r.getUrl()); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith(HOME); }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { return lost(d); }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) { return choose(cb, p); }
@@ -63,7 +65,7 @@ public class MainActivity extends Activity {
                 if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else { camera = r; requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAMERA); }
             } }); }
         });
-        take(getIntent());
+        if (fresh) take(getIntent()); // after a restart the page opens its files again by itself
         web.loadUrl(HOME + "index.html");
         web.requestFocus(); // the camera is only given to a page that has focus
         tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() { @Override public void onInit(int st) { ttsOk = st == TextToSpeech.SUCCESS; } });
@@ -211,7 +213,7 @@ public class MainActivity extends Activity {
 
     /** What the shared app may ask of the phone. */
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
+        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
         @JavascriptInterface public void begin(String id, String name) throws IOException { File f = new File(getCacheDir(), "part" + System.nanoTime()); new FileOutputStream(f).close(); parts.put(id, f); names.put(id, safe(name)); }
         @JavascriptInterface public void chunk(String id, String b64) throws IOException { FileOutputStream o = new FileOutputStream(parts.get(id), true); o.write(Base64.decode(b64, Base64.NO_WRAP)); o.close(); }
         @JavascriptInterface public void finish(final String id, String path) { runOnUiThread(new Runnable() { @Override public void run() {
@@ -257,13 +259,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pdf(final String id, final float w, final float h, final float mx, final float my) { names.remove(id); final File src = parts.remove(id); runOnUiThread(new Runnable() { @Override public void run() {
             final String html; try { InputStream in = new FileInputStream(src); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); in.close(); html = o.toString("UTF-8"); } catch (IOException e) { reply(id, null); return; } src.delete();
             if (sheet != null) { root.removeView(sheet); sheet.destroy(); } sheet = new WebView(MainActivity.this); sheet.getSettings().setJavaScriptEnabled(false); sheet.getSettings().setBlockNetworkLoads(true); sheet.getSettings().setAllowFileAccess(false); sheet.getSettings().setAllowContentAccess(false); sheet.setVisibility(View.INVISIBLE); root.addView(sheet, 0, new FrameLayout.LayoutParams(-1, -1));
-            sheet.setWebViewClient(new WebViewClient() { private boolean once; @Override public void onPageFinished(WebView v, String u) { if (once) return; once = true; v.postDelayed(new Runnable() { @Override public void run() {
+            sheet.setWebViewClient(new WebViewClient() { private boolean once; @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { return lost(d); } @Override public void onPageFinished(WebView v, String u) { if (once) return; once = true; v.postDelayed(new Runnable() { @Override public void run() {
                 final File f = new File(Files.dir(MainActivity.this), "made" + System.nanoTime() + ".pdf"); PrintAttributes.MediaSize m = new PrintAttributes.MediaSize("insula", "Insula", Math.round(w / 72 * 1000) + 6, Math.round(h / 72 * 1000) + 6) /* a hair larger, or rounding pushes each page onto a second sheet */;
                 PrintAttributes a = new PrintAttributes.Builder().setMediaSize(m).setResolution(new PrintAttributes.Resolution("r", "r", 600, 600)).setMinMargins(new PrintAttributes.Margins(Math.round(mx / 72 * 1000), Math.round(my / 72 * 1000), Math.round(mx / 72 * 1000), Math.round(my / 72 * 1000))).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build();
                 PdfMaker.write(sheet.createPrintDocumentAdapter("Insula"), a, f, new PdfMaker.Done() { @Override public void on(boolean ok) { if (ok && f.length() > 100) reply(id, hand(Files.uri(f))); else reply(id, null); root.removeView(sheet); sheet.destroy(); sheet = null; } });
             } }, 300); } });
             sheet.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
         } }); }
+        /** Why the app is starting: "crash", "kill" (the phone had closed it to free memory) or "". */
+        @JavascriptInterface public String again() { return why; }
+        @JavascriptInterface public String trouble() { return Trouble.read(MainActivity.this); }
         @JavascriptInterface public void hush() { tts.stop(); }
         @JavascriptInterface public void dirty(boolean v) { dirty = v; }
     }
@@ -271,5 +276,12 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         web.evaluateJavascript("(function(){var l=document.querySelectorAll('dialog[open]'),d=l[l.length-1];if(d){d.close();return 1}if(window.insulaBack)return insulaBack()?1:0;return 0})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) { if (!"1".equals(r)) moveTaskToBack(true); } });
     }
+    /** The page's own process has stopped: a fault, or the phone needed the memory. The screen is built again, and the page then opens the same files. */
+    private boolean lost(RenderProcessGoneDetail d) {
+        if (gone || isFinishing()) return true; gone = true; Trouble.write(this, "page process " + (d.didCrash() ? "crashed" : "closed by the system for memory")); root.removeCallbacks(check);
+        root.post(new Runnable() { @Override public void run() { if (!isFinishing()) recreate(); } }); return true;
+    }
+    @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if (web == null || gone || !ready) return; int n = level >= TRIM_MEMORY_UI_HIDDEN ? 2 : level >= TRIM_MEMORY_RUNNING_LOW ? 1 : 0; if (n > 0) js("window.insulaTrim&&insulaTrim(" + n + ")"); }
+    @Override public void onLowMemory() { super.onLowMemory(); if (web != null && ready && !gone) js("window.insulaTrim&&insulaTrim(1)"); }
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); if (web != null) web.destroy(); super.onDestroy(); }
 }

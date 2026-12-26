@@ -23,6 +23,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 
 - **Read:** PDFs and e-books (EPUB, MOBI, AZW3, FB2 and CBZ), from your device or a web address, opening where you stopped, full screen, tabs with a picture of every open file, search, contents, bookmarks, two-page and single-page views, night and sepia pages, read aloud, reading view, presenting with a pointer, and comparing two versions
 - **Mark up:** highlight, underline, strikethrough and wavy underline with your choice of thickness and pattern, notes with replies, text and callouts with 26 fonts and full formatting down to single words, pen with pressure, marker, eraser, shapes, arrows with your choice of ends, curve and dashes, stamps, and distance, perimeter and area with your own scale. Marks are standard PDF annotations, so other apps show them too. One list shows every annotation, another only the comments. Changes are saved by themselves
+- **Favourite pens:** keep a tool with its colour and thickness, and pick it again with one tap
 - **Edit:** change existing text and pictures; add text, pictures, tables, QR codes and symbols; select part of a page in any shape to move, copy, delete or save it; find and replace, links, whiteout, crop, watermarks, headers, page numbers and Bates numbers
 - **Contents:** make or change the table of contents of any PDF by hand, or let Insula find the headings; chapters fold
 - **Pages:** reorder, rotate, delete, duplicate, extract, split, merge, insert, and remove blank pages
@@ -32,6 +33,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - **Pens:** Surface Pen, S Pen, Apple Pencil and drawing tablets, with pressure, palm rejection, and the eraser end or side button to rub out
 - **Scan with the camera:** a built-in document scanner that finds the page, takes the photo when you hold still, straightens it and cleans it up, with crop, looks for paper, whiteboards and X-ray films, and many pages in a row
 - **Scan from a scanner (Windows, macOS and Linux):** USB scanners through their driver, and most network scanners without one, from the glass or the feeder
+- **Comes back after a crash:** the same file, the same page and your marks, with a problem report you can read and copy
 - **Photos to PDF:** put pages in order, turn and crop them, and choose the paper size, margins and quality
 - **Share, print or save a copy** with your marks, without them, or with the marks fixed onto the page; all pages, some of them, or only the annotated ones
 - **Many files at once:** convert, merge, compress, watermark, number, turn, protect, unlock, clean or read scans in one go

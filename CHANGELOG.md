@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+Favourite pens, a one-row annotation bar on phones, recovery after a crash, smoother scrolling, a home screen that leads back to your PDF, and larger text. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.5.2
 
-Android: no more empty black area at the bottom of the screen. See [the release notes](docs/RELEASE_NOTES.md).
+Android: no more empty black area at the bottom of the screen. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.5.2).
 
 ## 1.5.1
 

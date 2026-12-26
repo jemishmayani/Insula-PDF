@@ -7,7 +7,7 @@ This guide is an ordinary PDF. Try every tool on it: nothing you do here matters
 Drag over any text to copy, highlight or listen to it. Press Ctrl+F to search. Page tint makes pages dark or warm for night reading.
 
 ## Annotate
-Press Edit to bring in the tools, and Done to go back to reading. Pick Highlight, then drag across words. The mark waits: pull its two ends, change its colour, then tap anywhere else and it stays. The sliders button sets the thickness and kind of line. Pick Pen and draw. Tick "Tidy my shapes" and a rough circle becomes a clean one. With a pen, the other end or the side button rubs out.
+Press Edit to bring in the tools, and Done to go back to reading. Pick Highlight, then drag across words. The mark waits: pull its two ends, change its colour, then tap anywhere else and it stays. The sliders button sets the thickness and kind of line, and the star keeps a pen among your favourites. Pick Pen and draw. Tick "Tidy my shapes" and a rough circle becomes a clean one. With a pen, the other end or the side button rubs out.
 Arrows, lines and shapes have a Customise button for their ends, curve, dashes and fill.
 Click anything you added to change it, move it, comment on it or delete it. Highlights made in Acrobat and most other apps can be changed here too.
 

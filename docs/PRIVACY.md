@@ -20,7 +20,8 @@ To turn Office files into PDFs, the app can use Microsoft Office or LibreOffice 
 **What it stores on your device**
 
 - Your settings, saved signatures, custom stamps, and the names of certificates you chose to trust
-- The page where you stopped in up to 80 files
+- The page where you stopped in up to 80 files, which file you read last, and which files are open, so they can come back after a crash
+- A short list of errors and tool names for the problem report in Settings, with the times and reasons the app stopped. It has no file names and nothing from your files, and it is never sent unless you copy it yourself
 - The network addresses of scanners you typed in yourself
 - Up to 12 recent files, with a small preview and a recovery copy, so unsaved work survives a crash
 - On a computer, the locations of files you opened or saved

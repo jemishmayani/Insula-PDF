@@ -15,7 +15,7 @@ i=Image.open(sys.argv[1]).convert('L'); w,h=i.size
 f=lambda y:(lambda r:max(r)-min(r))([i.getpixel((x,y)) for x in range(w//12,w//4)])
 print(max([y for y in range(h//3,h*96//100) if f(y)>40] or [0])*100//h)
 P
-); T=ok; [ "$R" -lt 86 ] && { T=SHORT; case "$1" in enter|back|beside|quick|mended*) bad=1;; esac; }; echo "KEYS $N $1 $T bottom bar ends at $R% $K" | tee -a $O/keys-$N.txt; }
+); T=ok; [ "$R" -lt 86 ] && { T=SHORT; case "$1" in enter|back|beside|quick|mended*|trimmed) bad=1;; esac; }; echo "KEYS $N $1 $T bottom bar ends at $R% $K" | tee -a $O/keys-$N.txt; }
 rm -f $O/keys-$N.txt; adb shell am force-stop $P; adb shell settings put secure show_ime_with_hard_keyboard 1; adb shell settings put system accelerometer_rotation 0; adb shell am start -W -n $A --ez guide true >/dev/null; sleep 20
 echo "KEYS $N $(adb shell dumpsys webviewupdate | grep -i 'current webview' | head -1)" | tee -a $O/keys-$N.txt
 check start
@@ -30,5 +30,9 @@ page; adb shell input tap $((W/2)) $((H*45/100)); sleep 0.15; tap pno; sleep 0.3
 # The fault that some phones show, made on purpose. Pictures before and after one touch.
 for k in 1 2; do adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $A --ez guide true --ei spoil $k >/dev/null; sleep 20; adb exec-out screencap -p > $O/keys-$N-spoilt$k.png
   for i in 1 2 3; do adb shell input swipe $((W/2)) $((H*4/10)) $((W/2)) $((H*38/100)) 200; sleep 3; done; check mended$k; adb logcat -d | grep -oE 'FIT .*' | tail -6 | tee -a $O/keys-$N.txt; done
+# The page's own process is stopped on purpose: the same file has to come back by itself.
+adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $A --ez guide true --ez crash true >/dev/null; sleep 13; adb exec-out screencap -p > $O/keys-$N-fall1.png; sleep 22; adb exec-out screencap -p > $O/keys-$N-fall2.png
+W2=$(adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -c 'Insula guide'); V=$(adb shell pidof $P | wc -w); if [ "$W2" -ge 1 ] && [ "$V" -ge 1 ]; then R=ok; else R=LOST; bad=1; fi; echo "KEYS $N crash $R file on screen: $W2, app running: $V" | tee -a $O/keys-$N.txt
+for l in RUNNING_LOW COMPLETE; do adb shell am send-trim-memory $P $l 2>&1 | head -1; sleep 2; done; check trimmed
 adb logcat -d | grep -A4 'FATAL EXCEPTION' | tee -a $O/keys-$N.txt | grep -q . && bad=1
-[ "$2" = soft ] && exit 0; [ $bad = 0 ] || { echo "::error::android: part of the screen stayed empty: $(grep SHORT $O/keys-$N.txt | tr '\n' '|')"; exit 1; }
+[ "$2" = soft ] && exit 0; [ $bad = 0 ] || { echo "::error::android: the screen was not whole, or a file did not come back: $(grep -E 'SHORT|LOST' $O/keys-$N.txt | tr '\n' '|')"; exit 1; }
