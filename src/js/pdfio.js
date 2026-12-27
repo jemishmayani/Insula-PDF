@@ -10,6 +10,8 @@ const enc = s => new TextEncoder().encode(s), lat = b => { let s = ''; for (let 
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export const dataBytes = u => b64(u.slice(u.indexOf(',') + 1));
 export const loadLib = (bytes, o = {}) => PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false, ...o });
+// A protected file without its protection. Its old index and packed objects have to go: the index still says that the file is locked.
+export async function unlocked(bytes, password = '') { const pdf = await loadLib(bytes, { password }), c = pdf.context; for (const [r, o] of c.enumerateIndirectObjects()) if (o instanceof PDFRawStream ? ['/XRef', '/ObjStm'].includes(String(o.dict.get(N('Type')))) : o?.data instanceof Uint8Array && /\/XRef\b/.test(new TextDecoder('latin1').decode(o.data.subarray(0, 2048)))) c.delete(r); return pdf.save({ updateFieldAppearances: false }); }
 const saveLib = (pdf, o = {}) => pdf.save({ updateFieldAppearances: false, useObjectStreams: true, ...o });
 const streamBytes = s => s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getUnencodedContents ? s.getUnencodedContents() : s.getContents();
 

@@ -3,6 +3,8 @@ import fs from 'node:fs'; import path from 'node:path';
 const N = 'node_modules/', L = 'src/lib/'; fs.rmSync(L, { recursive: true, force: true }); for (const d of ['', 'cmaps', 'fonts14', 'fonts', 'ocr']) fs.mkdirSync(L + d, { recursive: true });
 const cp = (a, b) => fs.copyFileSync(N + a, L + b), P = 'pdfjs-dist/';
 cp(P + 'legacy/build/pdf.min.mjs', 'pdf.js'); cp(P + 'legacy/build/pdf.worker.min.mjs', 'pdf.worker.js'); cp('@cantoo/pdf-lib/dist/pdf-lib.esm.min.js', 'pdf-lib.js');
+// pdf-lib writes a decrypted text back without marking the brackets and backslashes in it. One such text then breaks every font, colour and picture stored beside it.
+{ const f = L + 'pdf-lib.js', t = fs.readFileSync(f, 'utf8'), r = /(decryptBytes\(\w+\.of\(t\)\.asBytes\(\)\);t=\w+\(r\))(\}return \w+\.of\(t\))/g; if ([...t.matchAll(r)].length !== 1) throw new Error('pdf-lib has changed: look at parseString in tools/libs.mjs again'); fs.writeFileSync(f, t.replace(r, (_, a, b) => a + '.replace(/[\\\\()\\r]/g,(c=>"\\r"===c?"\\\\r":"\\\\"+c))' + b)); }
 for (const [d, o] of [['cmaps', 'cmaps'], ['standard_fonts', 'fonts14']]) for (const f of fs.readdirSync(N + P + d)) cp(`${P}${d}/${f}`, `${o}/${f}`);
 cp('node-forge/dist/forge.min.js', 'forge.js'); fs.existsSync(N + 'qrcode-generator/dist/qrcode.js') ? cp('qrcode-generator/dist/qrcode.js', 'qr.js') : cp('qrcode-generator/qrcode.js', 'qr.js'); cp('jszip/dist/jszip.min.js', 'jszip.js'); cp('docx-preview/dist/docx-preview.min.js', 'docx.js'); cp('ssf/ssf.js', 'ssf.js');
 fs.mkdirSync(L + 'foliate/vendor', { recursive: true }); for (const f of ['epub.js', 'epubcfi.js', 'mobi.js', 'fb2.js', 'vendor/fflate.js']) cp('foliate-js/' + f, 'foliate/' + f);

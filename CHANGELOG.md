@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.7.3
+
+Protected files, such as invitations from a print shop, show their own fonts, colours and pictures again. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.7.2
 
-The black area is fixed at its real cause. Marking single letters, pen smoothness, pointers for each tool, brackets in every direction, and a better layout on tablets and computers. See [the release notes](docs/RELEASE_NOTES.md).
+The black area is fixed at its real cause. Marking single letters, pen smoothness, pointers for each tool, brackets in every direction, and a better layout on tablets and computers. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.7.2).
 
 ## 1.7.1
 
