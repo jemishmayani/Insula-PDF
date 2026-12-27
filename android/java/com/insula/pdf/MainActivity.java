@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
         // drawn again at its full height, and the bottom stayed black. The page is told how tall the keyboard is, and makes room for it by itself.
         root = new FrameLayout(this); root.setBackgroundColor(0xff0d1114); root.addView(web, new FrameLayout.LayoutParams(-1, -1)); setContentView(root);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); bars(true);
+        // Beside the camera hole the app shows its own colour, not a black strip. The page itself stays clear of it: see Space.of.
+        if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams l = getWindow().getAttributes(); l.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(l); }
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
             fill(i); settle(); return Build.VERSION.SDK_INT >= 30 ? Space.none(i) : i.consumeSystemWindowInsets(); // the page gets zeros: it must not make room for the keyboard a second time, nor keep that room later
         } });
