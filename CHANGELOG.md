@@ -2,7 +2,7 @@
 
 ## 1.7.2
 
-Tablets and computers: tool options no longer run over open side panels, and the home screen is tidier. See [the release notes](docs/RELEASE_NOTES.md).
+The black area is fixed at its real cause. Marking single letters, pen smoothness, pointers for each tool, brackets in every direction, and a better layout on tablets and computers. See [the release notes](docs/RELEASE_NOTES.md).
 
 ## 1.7.1
 

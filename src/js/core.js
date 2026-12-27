@@ -118,7 +118,7 @@ function lineShapes(a, st) {
 /* Shapes drawn inside a box */
 export const SHAPES = ['rect', 'ellipse', 'cloud', 'tri', 'diam', 'hexa', 'star', 'barrow', 'bubble', 'brace'];
 function boxShape(a) {
-  const P = (u, v) => boxPt(a, u, v), w = a.w, h = a.h, pl = l => poly(l.map(([u, v]) => P(u * w, v * h)), true), rr = (H, r, tail) => { const k = r * .4477, L = (u, v) => ['L', ...P(u, v)], C = (...q) => ['C', ...P(q[0], q[1]), ...P(q[2], q[3]), ...P(q[4], q[5])]; return [['M', ...P(r, 0)], L(w - r, 0), C(w - k, 0, w, k, w, r), L(w, H - r), C(w, H - k, w - k, H, w - r, H), ...(tail ? [L(w * .42, H), L(w * .2, h), L(w * .22, H)] : []), L(r, H), C(k, H, 0, H - k, 0, H - r), L(0, r), C(0, k, k, 0, r, 0), ['Z']]; }, m = Math.min(w, h);
+  const w = a.w, h = a.h, P = (u, v) => boxPt(a, a.fx ? w - u : u, a.fy ? h - v : v), pl = l => poly(l.map(([u, v]) => P(u * w, v * h)), true), rr = (H, r, tail) => { const k = r * .4477, L = (u, v) => ['L', ...P(u, v)], C = (...q) => ['C', ...P(q[0], q[1]), ...P(q[2], q[3]), ...P(q[4], q[5])]; return [['M', ...P(r, 0)], L(w - r, 0), C(w - k, 0, w, k, w, r), L(w, H - r), C(w, H - k, w - k, H, w - r, H), ...(tail ? [L(w * .42, H), L(w * .2, h), L(w * .22, H)] : []), L(r, H), C(k, H, 0, H - k, 0, H - r), L(0, r), C(0, k, k, 0, r, 0), ['Z']]; }, m = Math.min(w, h);
   switch (a.type) {
     case 'rect': return a.round ? rr(h, m * a.round / 2) : poly(corners(a), true);
     case 'tri': return pl([[.5, 0], [1, 1], [0, 1]]); case 'diam': return pl([[.5, 0], [1, .5], [.5, 1], [0, .5]]);
@@ -126,7 +126,9 @@ function boxShape(a) {
     case 'star': return pl([...Array(10).keys()].map(i => { const t = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .4 : 1; return [.5 + Math.cos(t) * r * .5257, .5528 + Math.sin(t) * r * .5528]; }));
     case 'barrow': { const s = Math.min(.55, h * .6 / w); return pl([[0, .27], [1 - s, .27], [1 - s, 0], [1, .5], [1 - s, 1], [1 - s, .73], [0, .73]]); }
     case 'bubble': return rr(h * .78, Math.min(w, h * .78) * (a.round ?? .4) / 2, true);
-    case 'brace': { const r = Math.min(w / 2, h / 4), C = (...q) => ['C', ...P(q[0], q[1]), ...P(q[2], q[3]), ...P(q[4], q[5])], x = w / 2; return [['M', ...P(w, 0)], C(x, 0, x, 0, x, r), ['L', ...P(x, h / 2 - r)], C(x, h / 2, x, h / 2, 0, h / 2), C(x, h / 2, x, h / 2, x, h / 2 + r), ['L', ...P(x, h - r)], C(x, h, x, h, w, h)]; }
+    case 'brace': { // one curly bracket along its long side; Q turns it to the left, right, top or bottom of the box
+      const one = (W, H, Q) => { const r = Math.min(W / 2, H / 4), x = W / 2, C = (...q) => ['C', ...Q(q[0], q[1]), ...Q(q[2], q[3]), ...Q(q[4], q[5])]; return [['M', ...Q(W, 0)], C(x, 0, x, 0, x, r), ['L', ...Q(x, H / 2 - r)], C(x, H / 2, x, H / 2, 0, H / 2), C(x, H / 2, x, H / 2, x, H / 2 + r), ['L', ...Q(x, H - r)], C(x, H, x, H, W, H)]; };
+      const L = (u, v) => boxPt(a, u, v), R = (u, v) => boxPt(a, w - u, v), k = Math.min(w * .3, h * .22); return { left: () => one(w, h, L), right: () => one(w, h, R), top: () => one(h, w, (u, v) => boxPt(a, v, u)), bottom: () => one(h, w, (u, v) => boxPt(a, v, h - u)), both: () => [...one(k, h, L), ...one(k, h, R)] }[a.side || 'left'](); }
   }
 }
 function head(tip, from, w) {

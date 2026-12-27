@@ -6,7 +6,7 @@ Insula PDF works on your device. It has no accounts, ads or analytics.
 
 Only for these two things, and only when you ask:
 
-- **Updates.** When you press Check for updates in Settings, or switch on Check by itself, the app asks GitHub for the number of the newest version. The daily check is off until you switch it on.
+- **Updates.** When you press Check for updates in Settings, or switch on Check for updates automatically, the app asks GitHub for the number of the newest version. The daily check is off until you switch it on.
 - **Open web address.** The app fetches the PDF straight from the site you typed. That site sees your internet address, as any website does.
 
 When you press Scan from a scanner on a computer, the app also asks your own network which scanners are there, and talks to the one you pick. It never contacts a scanner outside your network.

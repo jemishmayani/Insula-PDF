@@ -340,3 +340,8 @@ dialog.full:not(.big):not(.set):not(#cmdk){height:calc(100dvh - var(--kb));max-h
 @media(min-width:761px){.tb>div{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(pointer:coarse){.mouse{display:none}}
 @media(min-width:761px){#stage.tight #props.abar button{min-width:0;padding-inline:5px;font-size:calc(12.5px*var(--t))}}
+.draw .pg>svg.an,.draw .pg>svg.an [data-id]{cursor:var(--cur,crosshair)}[data-tool=select] .pg>svg.an{cursor:default}[data-tool=select] .pg>svg.an [data-id]{cursor:move}:is([data-tool=etext],[data-tool=text]) .pg>svg.an{cursor:text}[data-tool=hand] #view:active{cursor:grabbing}
+.sr>.segc{flex:none;width:max-content}
+@media(min-width:761px){#left{width:calc(200px*var(--t) + 14px)}#leftTabs{gap:0}#leftTabs button{padding-inline:4px;font-size:calc(14.5px*var(--t));min-width:0}.tb>div:has(>:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}.tb button{font-size:calc(14px*min(var(--t),1.12))}}
+/* pdf.js measures letters on a canvas that it adds to the body, and expects it to be hidden. Without this rule it took up room as a black area. */
+.hiddenCanvasElement,.hiddenCopyElement,body>canvas{display:none!important}

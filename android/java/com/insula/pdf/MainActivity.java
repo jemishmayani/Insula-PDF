@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(0xff0d1114);
         // The page fills the area between the status bar and the navigation bar. It never changes its size for the keyboard: on some phones it was then not
-        // drawn again at its full height, and the bottom stayed black. The page is told how tall the keyboard is, and makes room for it by itself.
+        // drawn again at its full height. The page is told how tall the keyboard is, and makes room for it by itself.
         root = new FrameLayout(this); root.setBackgroundColor(0xff0d1114); root.addView(web, new FrameLayout.LayoutParams(-1, -1)); setContentView(root);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); bars(true);
         // Beside the camera hole the app shows its own colour, not a black strip. The page itself stays clear of it: see Space.of.
