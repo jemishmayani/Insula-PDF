@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.7.1
+
+Android: the page no longer changes its size for the keyboard, which left the bottom of the screen black on some phones. Quieter toolbar names, a lighter page number, and no message when a file opens where you stopped. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.7.0
 
-A new look that follows your device, colours with meanings and study sheets, a toolbar you can move and arrange, dragging to put things in order, and a new header and search on phones. See [the release notes](docs/RELEASE_NOTES.md).
+A new look that follows your device, colours with meanings and study sheets, a toolbar you can move and arrange, dragging to put things in order, and a new header and search on phones. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.7.0).
 
 ## 1.6.0
 

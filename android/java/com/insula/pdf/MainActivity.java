@@ -40,11 +40,12 @@ public class MainActivity extends Activity {
         getSharedPreferences("claude", MODE_PRIVATE).edit().clear().commit(); try { java.security.KeyStore k = java.security.KeyStore.getInstance("AndroidKeyStore"); k.load(null); k.deleteEntry("insula.claude"); } catch (Exception e) { } // version 1.3 could keep a key here; 1.4 has no use for it
         web = new WebView(this);
         web.setBackgroundColor(0xff0d1114);
-        // The page fills the area that the status bar, navigation bar and keyboard leave free, measured afresh each time any of them changes.
+        // The page fills the area between the status bar and the navigation bar. It never changes its size for the keyboard: on some phones it was then not
+        // drawn again at its full height, and the bottom stayed black. The page is told how tall the keyboard is, and makes room for it by itself.
         root = new FrameLayout(this); root.setBackgroundColor(0xff0d1114); root.addView(web, new FrameLayout.LayoutParams(-1, -1)); setContentView(root);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); bars(true);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
-            fill(i, true); settle(); return Build.VERSION.SDK_INT >= 30 ? Space.none(i) : i.consumeSystemWindowInsets(); // the page gets zeros: it must not make room for the keyboard a second time, nor keep that room later
+            fill(i); settle(); return Build.VERSION.SDK_INT >= 30 ? Space.none(i) : i.consumeSystemWindowInsets(); // the page gets zeros: it must not make room for the keyboard a second time, nor keep that room later
         } });
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); /* or the camera picture stays still after Android asks for permission */ s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
@@ -79,20 +80,24 @@ public class MainActivity extends Activity {
 
     private PermissionRequest camera; private String picking; private boolean whole, lastDark = true;
     private void bars(boolean dark) { lastDark = dark; root.setSystemUiVisibility((whole ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0) | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* light navigation bar */)); }
-    // The page fills what the system bars and the keyboard leave free. Some phones do not say when the keyboard has gone, and sometimes the
-    // page keeps its old, short height. So a moment after every change the real numbers are compared again, and put right if they differ.
+    // Some phones do not say when the keyboard has gone, and sometimes the page keeps an old, short height. So a moment after every change
+    // the real numbers are compared again, and put right if they differ.
     private int nudges; private String seen = ""; private final Runnable check = new Runnable() { @Override public void run() { compare(); } };
     private long asked; private void settle() { if (root == null) return; asked = SystemClock.uptimeMillis(); root.removeCallbacks(check); for (int t : new int[]{80, 400, 1000}) root.postDelayed(check, t); }
-    private void fill(WindowInsets i, boolean keys) {
-        int[] s = Build.VERSION.SDK_INT >= 30 ? Space.of(i, keys) : new int[]{i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), keys ? i.getSystemWindowInsetBottom() : Math.min(i.getSystemWindowInsetBottom(), i.getStableInsetBottom())};
+    private int keyboard, fixes; private void fill(WindowInsets i) {
+        int[] s = Build.VERSION.SDK_INT >= 30 ? Space.of(i) : new int[]{i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), Math.min(i.getSystemWindowInsetBottom(), i.getStableInsetBottom()), Math.max(0, i.getSystemWindowInsetBottom() - i.getStableInsetBottom())};
+        keyboard = s[4]; keys();
         if (s[0] != root.getPaddingLeft() || s[1] != root.getPaddingTop() || s[2] != root.getPaddingRight() || s[3] != root.getPaddingBottom()) { root.setPadding(s[0], s[1], s[2], s[3]); root.requestLayout(); web.invalidate(); }
     }
+    private void keys() { web.evaluateJavascript("window.insulaKeys&&insulaKeys(" + keyboard + ")", null); }
     private void compare() {
         if (root == null || web == null || isFinishing()) return;
         web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&!a.readOnly&&(a.isContentEditable||a.tagName=='TEXTAREA'||a.tagName=='INPUT'&&!/^(checkbox|radio|button|range|color|file|submit)$/.test(a.type))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-1),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
             String[] n = r == null ? new String[0] : r.replace("\"", "").split(" "); if (n.length != 4 || isFinishing()) return; WindowInsets i = root.getRootWindowInsets();
             // Nobody is typing, so there is no keyboard to make room for, even when Android still says so. It is also told to go, in case an empty one was left on the screen.
-            boolean keys = n[0].equals("1") || SystemClock.uptimeMillis() - asked < 350; if (i != null) { fill(i, keys); if (!keys && Build.VERSION.SDK_INT >= 30 && Space.typing(i)) { android.util.Log.i("insula", "FIT a keyboard was left open"); hideKeys(); } }
+            boolean keys = n[0].equals("1") || SystemClock.uptimeMillis() - asked < 350; if (i != null) { fill(i); if (!keys && Build.VERSION.SDK_INT >= 30 && Space.typing(i)) { android.util.Log.i("insula", "FIT a keyboard was left open"); hideKeys(); } }
+            Trouble.screen = "window " + getWindow().getDecorView().getHeight() + ", page " + web.getHeight() + " (inside " + n[1] + ", " + n[2] + "), above " + root.getPaddingTop() + ", below " + root.getPaddingBottom() + ", keyboard " + keyboard + ", repairs " + fixes;
+            if (keyboard > 0 && keys) return; // behind the keyboard there is nothing to see
             View all = getWindow().getDecorView(); if (all.getHeight() - root.getHeight() > 8 || root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - web.getHeight() > 8) { all.requestLayout(); root.requestLayout(); web.requestLayout(); }
             if (web.isLayoutRequested() || web.getHeight() == 0) return; float a, b; try { a = Float.parseFloat(n[1]); b = Float.parseFloat(n[2]); } catch (NumberFormatException e) { return; }
             if (Math.abs(a - web.getHeight()) < 9 && Math.abs(b - web.getHeight()) < 9) { seen = ""; if (n[3].equals("1")) nudges = 0; else painted(); return; }
@@ -100,7 +105,7 @@ public class MainActivity extends Activity {
             android.util.Log.i("insula", "FIT the page has another height: " + now); if (nudges++ < 4) nudge(nudges > 2);
         } });
     }
-    /** The heights agree, but the page may still not have been drawn down there: that part of the screen is then pure black. The page keeps a thin line in its own colour at the very bottom (#edge), which is never black. */
+    /** The heights agree, but the page may still not have been drawn down there: that part of the screen is then pure black. The page ends with a thin line in its own colour (#edge), which is never black. The line is part of the page's normal flow, so when the page is not drawn to its full height, the line is missing too. */
     private void painted() {
         final int h = web.getHeight(), w = web.getWidth(), strip = 2; if (w < 50 || h < 50 || !hasWindowFocus()) return; int[] at = new int[2]; web.getLocationInWindow(at);
         final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(12, 2, android.graphics.Bitmap.Config.ARGB_8888);
@@ -113,12 +118,13 @@ public class MainActivity extends Activity {
     private View cover; private void spoil(boolean black) { if (!black) { root.setPadding(root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(), 600); return; } cover = new View(this); cover.setBackgroundColor(0xff000000); root.addView(cover, new FrameLayout.LayoutParams(-1, 600, Gravity.BOTTOM)); }
     /** Makes the page measure itself again: one point shorter for a moment, and if that is not enough, taken off the screen and put back. */
     private void nudge(final boolean hard) {
+        fixes++;
         final FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) web.getLayoutParams(); p.bottomMargin = 2; web.setLayoutParams(p); if (hard) { web.setVisibility(View.INVISIBLE); if (cover != null) { root.removeView(cover); cover = null; } }
         root.postDelayed(new Runnable() { @Override public void run() { p.bottomMargin = 0; web.setLayoutParams(p); web.setVisibility(View.VISIBLE); web.invalidate(); settle(); } }, 60);
     }
     /** Android 11 and later say how much room each thing takes. In its own class, because older phones do not have these names. */
     private static final class Space {
-        static int[] of(WindowInsets i, boolean keys) { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); int k = keys && i.isVisible(WindowInsets.Type.ime()) ? i.getInsets(WindowInsets.Type.ime()).bottom : 0; return new int[]{b.left, b.top, b.right, Math.max(b.bottom, k)}; }
+        static int[] of(WindowInsets i) { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); int k = i.isVisible(WindowInsets.Type.ime()) ? i.getInsets(WindowInsets.Type.ime()).bottom : 0; return new int[]{b.left, b.top, b.right, b.bottom, Math.max(0, k - b.bottom)}; }
         static boolean typing(WindowInsets i) { return i.isVisible(WindowInsets.Type.ime()); }
         static WindowInsets none(WindowInsets i) { android.graphics.Insets z = android.graphics.Insets.NONE; return new WindowInsets.Builder(i).setInsets(WindowInsets.Type.systemBars(), z).setInsets(WindowInsets.Type.displayCutout(), z).setInsets(WindowInsets.Type.ime(), z).setVisible(WindowInsets.Type.ime(), false).setDisplayCutout(null).build(); }
     }
@@ -213,7 +219,7 @@ public class MainActivity extends Activity {
 
     /** What the shared app may ask of the phone. */
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
+        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; keys(); flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); } }); }
         @JavascriptInterface public void begin(String id, String name) throws IOException { File f = new File(getCacheDir(), "part" + System.nanoTime()); new FileOutputStream(f).close(); parts.put(id, f); names.put(id, safe(name)); }
         @JavascriptInterface public void chunk(String id, String b64) throws IOException { FileOutputStream o = new FileOutputStream(parts.get(id), true); o.write(Base64.decode(b64, Base64.NO_WRAP)); o.close(); }
         @JavascriptInterface public void finish(final String id, String path) { runOnUiThread(new Runnable() { @Override public void run() {

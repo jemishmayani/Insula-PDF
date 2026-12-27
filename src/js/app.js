@@ -51,7 +51,7 @@ let slim = false; window.insulaTrim = n => { log.note('memory', n > 1 ? 'the app
 export const problems = () => log.report(S.docs.map(d => ({ pages: d.st.pages.length, bytes: d.src[d.st.primary].bytes.length, marks: d.st.annots.length })));
 // Opens a file at the page where the person stopped last time. Kept on this device only.
 const PLACE = 'insulaPages'; const places = () => { try { return JSON.parse(localStorage.getItem(PLACE) || '{}'); } catch { return {}; } }, placeOf = d => { const s = d.src[d.st.primary]; return d.place ||= `${d.name}|${s.pages.length}|${s.bytes.length}`; };
-function resume(d) { const n = cfg.recent !== false && !d.pw && places()[placeOf(d)]?.[0]; if (n > 0 && n < d.st.pages.length) { go(n); d.scroll = $('#view').scrollTop; toast(`Page ${n + 1}, where you stopped`); } }
+function resume(d) { const n = cfg.recent !== false && !d.pw && places()[placeOf(d)]?.[0]; if (n > 0 && n < d.st.pages.length) { go(n); d.scroll = $('#view').scrollTop; } }
 // A side handle for touch screens: drag it to run through something long. The pages and the side lists each have one.
 function scrollHandle(v, b, label, ok) {
   if (!matchMedia('(pointer:coarse)').matches) return; if (!b) { b = document.createElement('div'); b.className = 'sbar'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = '<b></b><i></i>'; v.parentElement.append(b); } const H = 56; let hide, grab = null, fr = 0; v.classList.add('ownbar');

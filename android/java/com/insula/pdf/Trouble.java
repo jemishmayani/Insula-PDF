@@ -36,9 +36,10 @@ final class Trouble {
     private static List<ApplicationExitInfo> exits(Context c, int n) { return ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(c.getPackageName(), 0, n); }
     private static boolean fault(int r) { return r == ApplicationExitInfo.REASON_CRASH || r == ApplicationExitInfo.REASON_CRASH_NATIVE || r == ApplicationExitInfo.REASON_ANR; }
 
+    static String screen = "";
     static String read(Context c) {
         StringBuilder s = new StringBuilder(Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE); android.content.pm.PackageInfo w = Build.VERSION.SDK_INT >= 26 ? android.webkit.WebView.getCurrentWebViewPackage() : null; if (w != null) s.append(", web view ").append(w.versionName);
-        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo(); ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m); s.append("\nMemory ").append(m.totalMem >> 20).append(" MB, free ").append(m.availMem >> 20).append(" MB").append(m.lowMemory ? ", low" : "");
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo(); ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m); s.append("\nMemory ").append(m.totalMem >> 20).append(" MB, free ").append(m.availMem >> 20).append(" MB").append(m.lowMemory ? ", low" : ""); if (!screen.isEmpty()) s.append("\nScreen: ").append(screen);
         if (Build.VERSION.SDK_INT >= 30) try { for (ApplicationExitInfo e : exits(c, 6)) s.append("\nStopped ").append(when(e.getTimestamp())).append(": ").append(name(e.getReason())).append(e.getDescription() == null ? "" : " (" + e.getDescription() + ")").append(", using ").append(e.getPss() >> 10).append(" MB"); } catch (Exception e) { }
         String t = text(c); return t.isEmpty() ? s.toString() : s + "\n" + t;
     }

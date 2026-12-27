@@ -316,5 +316,19 @@ dialog.swt[open]{flex-direction:column}
 @media(max-width:760px){#grid .th{padding:8px 6px 5px}#grid{gap:6px;padding-inline:6px}.pgmode.dock-bottom #strip button{flex:none;padding:0 11px!important}.swg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:761px){.dock-top #strip:not([data-h=""])::after{content:attr(data-h);position:absolute;left:0;right:0;top:62px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:calc(14px*var(--t));pointer-events:none}}
 @media(min-width:761px) and (max-width:1180px){.frame.many #tabs,.frame .many #tabs{flex-basis:calc(100% + var(--wb));margin-right:calc(-1*var(--wb))}}
-/* Android looks at this line to know whether the bottom of the page is really drawn. See painted() in MainActivity.java. */
-#edge{display:none}[data-os=android] #edge{display:block;position:fixed;left:0;right:0;bottom:0;height:2px;background:var(--desk);z-index:9999}@media print{#edge{display:none!important}}
+/* Android looks at this line to know whether the page is drawn down to its end. See painted() in MainActivity.java. It has to stay in the normal flow. */
+#edge{display:none}[data-os=android] #edge{display:block;flex:none;height:2px;background:var(--pan)}@media print{#edge{display:none!important}}
+/* ---------- 1.7.1 ---------- */
+/* the keyboard: --kb is its height while something is being typed (host.js) */
+:root{--kb:0px}body{height:calc(100% - var(--kb))}@media print{body{height:auto}}
+dialog{inset-block-end:var(--kb);max-height:calc(90vh - var(--kb))}dialog form{max-height:calc(90vh - var(--kb))}
+@media(max-width:760px){dialog:not(.big):not(.set):not(#cmdk){max-height:calc(88vh - var(--kb))}dialog.set{height:calc(100% - var(--kb))}}
+dialog.full:not(.big):not(.set):not(#cmdk){height:calc(100dvh - var(--kb));max-height:none}
+/* tool names: small, quiet and evenly spaced */
+#strip button{gap:4px}#strip button span{font:500 calc(11px*min(var(--t),1.1))/1.1 'Archivo Variable',system-ui,sans-serif;letter-spacing:.012em;color:var(--mut)}#strip button[aria-pressed=true] span{color:inherit}
+@media(max-width:760px){#strip button span{font-size:calc(10.5px*min(var(--t),1.1))}#strip svg.i{width:22px;height:22px}}
+@media(max-width:385px){#strip button span{font-size:calc(9.8px*min(var(--t),1.05))}}
+/* the page number lies lightly on the page */
+@media(max-width:760px){#pager{opacity:1;background:#14191ea6;color:#ffffffd9;border-color:transparent;box-shadow:none;padding:0 4px;border-radius:15px}#pager label{font-size:calc(13px*var(--t));gap:3px}#pager #pno{color:#fff;font-size:inherit;width:28px;padding:4px 0}#pager.idle{opacity:0}}
+@media(max-width:760px){#strip .v::after{display:none}#strip button[aria-pressed=true]{background:var(--tint);color:var(--goldt)}
+.sbar:not(.held) i{background:#14191ea6;border-color:transparent;box-shadow:none}.sbar:not(.held) i::before,.sbar:not(.held) i::after{border-color:#ffffffd0}}

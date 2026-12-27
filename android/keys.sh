@@ -18,7 +18,7 @@ print(max([y for y in range(h//4,h,2) if sum(g(j.getpixel((x,y))) for x in range
 P
 ); T=ok; [ "$R" -lt 84 ] && { T=SHORT; case "$1" in enter|back|beside|quick|mended*|trimmed) bad=1;; esac; }; echo "KEYS $N $1 $T Edit button ends at $R% $K" | tee -a $O/keys-$N.txt; }
 rm -f $O/keys-$N.txt; adb shell am force-stop $P; adb shell settings put secure show_ime_with_hard_keyboard 1; adb shell settings put system accelerometer_rotation 0; adb shell am start -W -n $A --ez guide true >/dev/null; sleep 20
-echo "KEYS $N $(adb shell dumpsys webviewupdate | grep -i 'current webview' | head -1)" | tee -a $O/keys-$N.txt
+echo "KEYS $N $(adb shell dumpsys webviewupdate | grep -iE 'current webview package|\(com\.[a-z.]*webview' | head -1), Android $(adb shell getprop ro.build.version.release)" | tee -a $O/keys-$N.txt
 check start
 page; adb exec-out screencap -p > $O/keys-$N-open.png; adb shell input keyevent 66; check enter
 page; adb shell input keyevent 4; check back

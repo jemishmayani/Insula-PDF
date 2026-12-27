@@ -1,30 +1,15 @@
-**A new look**
+**Android: the black area at the bottom**
 
-- The app uses your device's own font, answers touch like other apps, and has lost its outlines and boxes
-- Phones have two rows at the top. First Back, the name of the PDF and Search. Then pages, annotations, comments, open files and the menu
-- The search icon grows into the search field and shrinks back when you close it
-- Reading shows only the page and one small Edit button, which steps aside as you read down
-- Settings is a list with one page for each subject. Recent files are a list with a menu for each file
-- On Windows, Mac and Linux the app's bar is now the title bar, and the tools sit in a row at the top instead of floating over the page
+- The page used to shrink each time the keyboard opened. On some phones it was then not drawn again at its full height, and the bottom of the screen stayed black
+- The page now keeps its full size all the time. Only what you are typing moves up, above the keyboard and the toolbar
+- The problem report (Settings, Updates and about) now also says how the screen was filled
 
-**Annotating**
+**Calmer to look at**
 
-- Every tool has its name under its icon, and Text is on the main bar
-- Select picks up only your own annotations. To select part of the PDF itself, use Edit PDF
-- Colours can have meanings, such as Viva question or Management. Sort your annotations by them
-- Study sheet: everything you marked, sorted by meaning or page, with page numbers, as a PDF, Word or text file
-- Tap a mark to change its colour, comment on it, copy its words or delete it
-- Put the toolbar at the bottom, left, right or, on computers, the top. Choose its tools and their order in Settings, or hold the bar
+- Tool names are smaller, in a clean professional typeface, and the tool in use has a soft tint instead of a solid block
+- The page number and the scroll handle are smaller and see-through on phones, so the page shows behind them
+- Files still open where you stopped reading, but without a message about it
 
-**Putting things in order**
-
-- Drag the handle to reorder photos, files to merge, contents, bookmarks and toolbar tools. The others slide aside and the list scrolls at its ends
-- Pages can be dragged on touch screens too: hold a page first
-- Merge PDFs shows the files in a list first, so that you can set their order
-
-**Smoother**
-
-- Pages in the direction you scroll are prepared first
-- Drawing with a finger follows more closely
+Everything new in 1.7 is listed in [the notes for 1.7.0](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.7.0).
 
 The installers are not signed with a paid certificate, so Windows and macOS show a warning the first time. The readme explains how to open them. To update, install over the old version: your settings and recent files stay.
