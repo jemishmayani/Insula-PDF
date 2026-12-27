@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.7.2
+
+Tablets and computers: tool options no longer run over open side panels, and the home screen is tidier. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.7.1
 
-Android: the page no longer changes its size for the keyboard, which left the bottom of the screen black on some phones. Quieter toolbar names, a lighter page number, and no message when a file opens where you stopped. See [the release notes](docs/RELEASE_NOTES.md).
+Android: the page no longer changes its size for the keyboard, which left the bottom of the screen black on some phones. Quieter toolbar names, a lighter page number, and no message when a file opens where you stopped. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.7.1).
 
 ## 1.7.0
 

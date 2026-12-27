@@ -332,3 +332,10 @@ dialog.full:not(.big):not(.set):not(#cmdk){height:calc(100dvh - var(--kb));max-h
 @media(max-width:760px){#pager{opacity:1;background:#14191ea6;color:#ffffffd9;border-color:transparent;box-shadow:none;padding:0 4px;border-radius:15px}#pager label{font-size:calc(13px*var(--t));gap:3px}#pager #pno{color:#fff;font-size:inherit;width:28px;padding:4px 0}#pager.idle{opacity:0}}
 @media(max-width:760px){#strip .v::after{display:none}#strip button[aria-pressed=true]{background:var(--tint);color:var(--goldt)}
 .sbar:not(.held) i{background:#14191ea6;border-color:transparent;box-shadow:none}.sbar:not(.held) i::before,.sbar:not(.held) i::after{border-color:#ffffffd0}}
+/* ---------- 1.7.2: tablets and computers ---------- */
+@media(min-width:760px){#props.dkd:not([hidden]){overflow:auto hidden;scrollbar-width:none}#props.dkd>*{flex:none}#props.dkd.sizing .g{flex:none;overflow:visible;max-width:none}
+#props.lean{gap:4px 7px}#props.lean .sws [data-c]:nth-child(n+5):not([aria-pressed=true]){display:none}#props.lean input[type=range]{width:70px}
+#props.lean2>button:not(.dd):has(svg){font-size:0;gap:0;padding-inline:8px}#props.lean2 .g:has([data-al]){display:none}#props.lean2.dkd .g{flex:0 1 auto;min-width:120px}
+#stage.tight #strip button{min-width:46px;padding-inline:4px}#stage.tight #strip hr{margin-inline:1px}}
+@media(min-width:761px){.tb>div{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(pointer:coarse){.mouse{display:none}}
