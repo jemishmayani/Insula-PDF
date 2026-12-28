@@ -71,7 +71,7 @@ aside{background:var(--pan);display:flex;flex-direction:column;flex:none}
 #props button[aria-pressed=true]:not(.sw){background:var(--tint);color:var(--goldt)}#props .hint{color:var(--mut);padding:4px 6px}#props .pri{padding:6px 14px}
 #props .sws{display:flex;gap:8px;align-items:center}.sw{width:20px!important;min-width:20px!important;height:20px!important;border-radius:50%!important;padding:0!important;box-shadow:inset 0 0 0 1px #0d111426}.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--pan),0 0 0 4px var(--ink)}
 input[type=color]{width:28px;height:26px;padding:2px;border-radius:8px;cursor:default}
-#pager,#zoomer{bottom:18px;display:flex;align-items:center;padding:4px;color:var(--mut)}#pager{left:18px}#zoomer{right:18px}#pager button,#zoomer button{width:32px;height:32px;padding:0}#zoomer #zval{width:52px;font-size:var(--f3);font-variant-numeric:tabular-nums}
+#pager,#zoomer{bottom:18px;display:flex;align-items:center;padding:4px;color:var(--mut)}#pager{left:18px}#zoomer{right:18px}#pager button,#zoomer button{width:32px;height:32px;padding:0}#zoomer #zval{min-width:52px;width:auto;padding-inline:4px;font-size:var(--f3);font-variant-numeric:tabular-nums}
 #pager label{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:var(--f3);padding-inline-end:4px}#pno{width:40px;text-align:center;padding:4px;color:var(--ink)}
 
 #selmenu{position:fixed;z-index:20;padding:4px;display:flex;max-width:96vw;overflow-x:auto}#selmenu button{padding:8px}

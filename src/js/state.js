@@ -36,6 +36,8 @@ async function aside(job, bytes, ...more) {
   try { const w = helper(); await Promise.race([w.ready, new Promise((_, no) => setTimeout(no, 8000, new Error('the helper is slow to start')))]); const id = ++jobs; r = await new Promise(ok => { waitsFor.set(id, ok); const c = bytes.slice(); w.postMessage({ id, job, args: [c, ...more] }, [c.buffer]); }); if (r.gone) throw new Error('the helper stopped'); } catch (e) { console.warn(e); return HERE[job](bytes, ...more); }
   aidEnd = setTimeout(() => { if (!waitsFor.size) { aid?.terminate(); aid = null; } }, 20000); if (r.e) throw new Error(r.e); return r.r?.same ? { ...r.r, bytes } : r.r;
 }
+// For the self test: does the helper really start in this app, and does it answer?
+export async function asideTest(b) { const big = new Uint8Array(b.length + 1.6e6).fill(32); big.set(b); const old = console.warn; let here = ''; console.warn = e => { here = String(e?.message || e); }; try { const r = await aside('importAnnots', big); return here ? 'here, ' + here : r.locked ? 'locked' : 'beside'; } catch (e) { return 'failed, ' + e.message; } finally { console.warn = old; } }
 // A damaged file, written again from what pdf.js could read of it. The rest of the app can then work with it.
 export async function rebuilt(pdf) { try { const b = await pdf.extractPages([{ document: null }]); if (!b?.length) return null; const t = await pdfOpen(b), ok = t.numPages === pdf.numPages; await t.destroy(); return ok ? b : null; } catch (e) { console.warn('could not be rebuilt', e); return null; } }
 // peek: called as soon as the pages can be drawn, long before the file is ready to be edited
@@ -67,7 +69,7 @@ export const pageOf = (id, d = S.cur) => d.st.pages.find(p => p.id === id);
 export function geo(p, d = S.cur) {
   const pg = d.src[p.sid].pages[p.idx], R = ((pg.rotate + p.rot) % 360 + 360) % 360, k = R + String(p.crop); pg._geo ||= {}; if (pg._geo[k]) return pg._geo[k];
   const v = pg.getViewport({ scale: 1, rotation: R }); let x = 0, y = 0, w = v.width, h = v.height;
-  if (p.crop) { const r = v.convertToViewportRectangle(p.crop); x = Math.min(r[0], r[2]); y = Math.min(r[1], r[3]); w = Math.abs(r[2] - r[0]); h = Math.abs(r[3] - r[1]); }
+  if (p.crop) { const r = ((z) => [...v.convertToViewportPoint(z[0], z[1]), ...v.convertToViewportPoint(z[2], z[3])])(p.crop); x = Math.min(r[0], r[2]); y = Math.min(r[1], r[3]); w = Math.abs(r[2] - r[0]); h = Math.abs(r[3] - r[1]); }
   const M = pg.getViewport({ scale: 1, rotation: R, offsetX: -x, offsetY: -y }).transform; return pg._geo[k] = { pg, R, x, y, w, h, fw: v.width, fh: v.height, M, I: inv(M), vp: s => pg.getViewport({ scale: s, rotation: R, offsetX: -x * s, offsetY: -y * s }) };
 }
 // The pieces of one line (words in different styles) become one line again, so that searching works across them.

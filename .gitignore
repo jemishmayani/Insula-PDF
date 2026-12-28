@@ -6,3 +6,4 @@ android/build/
 .DS_Store
 tests/out/
 desktop/scan-mac
+/x-*.png

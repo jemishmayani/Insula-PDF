@@ -12,6 +12,7 @@ adb logcat -d > /tmp/log.txt; grep -E "chromium|AndroidRuntime|insula" /tmp/log.
 R=$(grep -o "SELFTEST .*" /tmp/log.txt | tail -1); echo "$R"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || ! adb shell pidof com.insula.pdf > /dev/null; then echo "::error::android: the app crashed: $(grep -A4 'FATAL EXCEPTION' /tmp/log.txt | tr '\n' ' ' | cut -c1-600)"; exit 1; fi
 case "$R" in *"pages=3"*"Test page 2 Foot 2"*) ;; *) echo "::error::android: making a PDF failed: $R"; exit 1;; esac
+case "$R" in *"helper=beside"*) ;; *) echo "::error::android: the helper did not start: $R"; exit 1;; esac
 case "$R" in *"words=480/480"*"heads=Chapter 1@"*"Chapter 3@"*) ;; *) echo "::error::android: drawing a book lost something: $R"; exit 1;; esac
 case "$R" in *"cam=true"*"edge=ok:made"*"grab=ok,notpdf,secure"*) ;; *) echo "::error::android: camera, page finding or web address failed: $R"; exit 1;; esac
 # The document scanner: allow the camera, open it, and take a picture of the screen (the virtual phone shows a pretend room).

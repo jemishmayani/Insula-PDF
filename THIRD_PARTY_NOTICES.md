@@ -3,6 +3,7 @@
 | Part | Used for | Licence |
 |---|---|---|
 | [PDF.js](https://github.com/mozilla/pdf.js) | Showing PDFs | Apache-2.0 |
+| [OpenJPEG](https://github.com/uclouvain/openjpeg), JBig2 from [PDFium](https://pdfium.googlesource.com/pdfium/), [qcms](https://github.com/FirefoxGraphics/qcms) | Pictures and colours inside PDFs, part of PDF.js | BSD-2-Clause, BSD-3-Clause, MIT |
 | [pdf-lib, Cantoo fork](https://github.com/cantoo-scribe/pdf-lib) | Writing PDFs | MIT |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its language data | Reading scans | Apache-2.0 |
 | [node-forge](https://github.com/digitalbazaar/forge) | Certificates and signatures | BSD-3-Clause |

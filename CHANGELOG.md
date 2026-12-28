@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.8.0
+
+Large files show their first page much sooner, damaged and unusual PDFs open and save, and every screen follows one set of sizes and colours. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.7.3
 
-Protected files, such as invitations from a print shop, show their own fonts, colours and pictures again. See [the release notes](docs/RELEASE_NOTES.md).
+Protected files, such as invitations from a print shop, show their own fonts, colours and pictures again. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.7.3).
 
 ## 1.7.2
 

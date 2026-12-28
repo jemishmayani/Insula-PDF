@@ -115,6 +115,7 @@ jobs:
           PAD=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPad' in x['name']]; print(l[-1] if l else '')")
           if [ -n "$PAD" ]; then ( xcrun simctl shutdown "$ID"; xcrun simctl boot "$PAD" && xcrun simctl bootstatus "$PAD" -b > /dev/null; xcrun simctl install "$PAD" "ios/build/Release-iphonesimulator/Insula.app"; xcrun simctl launch "$PAD" com.insula.pdf; sleep 20; xcrun simctl io "$PAD" screenshot tests/out/ipad-home.png; xcrun simctl terminate "$PAD" com.insula.pdf; SIMCTL_CHILD_INSULA_GUIDE=1 xcrun simctl launch "$PAD" com.insula.pdf; sleep 25; xcrun simctl io "$PAD" screenshot tests/out/ipad-pdf.png ) || true; fi
           grep -q "pages=3.*Test page 2 Foot 2" self.txt || { echo "::error::ios: making a PDF failed: $(grep SELFTEST self.txt | head -1)"; exit 1; }
+          grep -q "helper=beside" self.txt || { echo "::error::ios: the helper did not start: $(grep SELFTEST self.txt | head -1)"; exit 1; }
           grep -q "cam=true.*edge=ok:made.*grab=ok,notpdf,secure" self.txt || { echo "::error::ios: camera, page finding or web address failed: $(grep SELFTEST self.txt | head -1)"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
