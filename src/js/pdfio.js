@@ -11,8 +11,8 @@ const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export const dataBytes = u => b64(u.slice(u.indexOf(',') + 1));
 export const loadLib = (bytes, o = {}) => PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false, ...o });
 // A protected file without its protection. Its old index and packed objects have to go: the index still says that the file is locked.
-export async function unlocked(bytes, password = '') { const pdf = await loadLib(bytes, { password }), c = pdf.context; for (const [r, o] of c.enumerateIndirectObjects()) if (o instanceof PDFRawStream ? ['/XRef', '/ObjStm'].includes(String(o.dict.get(N('Type')))) : o?.data instanceof Uint8Array && /\/XRef\b/.test(new TextDecoder('latin1').decode(o.data.subarray(0, 2048)))) c.delete(r); return pdf.save({ updateFieldAppearances: false }); }
-const saveLib = (pdf, o = {}) => pdf.save({ updateFieldAppearances: false, useObjectStreams: true, ...o });
+export async function unlocked(bytes, password = '') { const pdf = await loadLib(bytes, { password }), c = pdf.context; for (const [r, o] of c.enumerateIndirectObjects()) if (o instanceof PDFRawStream ? ['/XRef', '/ObjStm'].includes(String(o.dict.get(N('Type')))) : o?.data instanceof Uint8Array && /\/XRef\b/.test(new TextDecoder('latin1').decode(o.data.subarray(0, 2048)))) c.delete(r); return saveLib(pdf); }
+const saveLib = (pdf, o = {}) => pdf.save({ updateFieldAppearances: false, useObjectStreams: true, ...o }).catch(e => { if (/PDF\/A-1/.test(e.message)) return pdf.save({ updateFieldAppearances: false, ...o, useObjectStreams: false }); throw e; }); // archive files do not allow packed objects
 const streamBytes = s => s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getUnencodedContents ? s.getUnencodedContents() : s.getContents();
 
 /* ---------- content streams ---------- */
@@ -220,24 +220,27 @@ async function writeAnnot(env, page, a, imgs) {
 const txt = o => o?.decodeText ? o.decodeText() : '', nums = (d, k) => { const a = d.lookupMaybe(N(k), PDFArray); return a ? a.asArray().map((_, i) => a.lookup(i)?.asNumber?.() ?? 0) : null; };
 const colour = a => !a || !a.length ? null : a.length === 1 ? hex([a[0], a[0], a[0]]) : a.length === 3 ? hex(a) : hex([0, 1, 2].map(i => (1 - a[i]) * (1 - a[3])));
 // Lifts annotations out of a file so they can be edited, whoever made them. Types we can't edit stay in place.
-export async function importAnnots(bytes) {
-  let pdf; try { pdf = await loadLib(bytes); } catch { return { bytes, annots: [], imgs: {}, locked: true }; }
+// probe: only see whether the file can be worked with
+export async function importAnnots(bytes, probe) { try { if (probe) { const p = await loadLib(bytes); p.getPages(); if (!p.getPageCount()) throw new Error('no pages'); return; } return await readAnnots(bytes); } catch (e) { if (probe) throw e; console.warn('opened for reading only', e); return { bytes, annots: [], imgs: {}, locked: true }; } }
+async function readAnnots(bytes) {
+  const pdf = await loadLib(bytes); if (!pdf.getPageCount()) throw new Error('no pages');
   const annots = [], imgs = {}, byRef = {}; let changed = false; const enc = pdf.isEncrypted;
   for (const [pi, page] of pdf.getPages().entries()) {
-    const A = page.node.lookupMaybe(N('Annots'), PDFArray); if (!A) continue; const keep = [], replies = [];
+    const A = page.node.lookupMaybe(N('Annots'), PDFArray); if (!A) continue; const keep = [], replies = [], kept = [];
     for (let i = 0; i < A.size(); i++) {
-      const ref = A.get(i), d = A.lookup(i); if (!(d instanceof PDFDict)) continue; let a = null; const F = d.lookup(N('F'))?.asNumber?.() || 0;
+      const ref = A.get(i), d = A.lookup(i); if (!(d instanceof PDFDict)) continue; let a = null, alien = false; const F = d.lookup(N('F'))?.asNumber?.() || 0;
       try {
         const sub = String(d.lookup(N('Subtype'))), note = txt(d.lookup(N('Contents'))), raw = d.lookup(N(KEY)), R = nums(d, 'Rect');
         if (sub === '/Popup') { const p = d.lookup(N('Parent')); if (p instanceof PDFDict && !SKIP.has(String(p.lookup(N('Subtype'))))) { changed = true; continue; } keep.push(ref); continue; }
         if (d.get(N('IRT')) && sub === '/Text') { replies.push({ ref, to: d.get(N('IRT')), r: { author: txt(d.lookup(N('T'))), text: note, at: date(d) } }); continue; }
         if (raw) { const j = JSON.parse(txt(raw)); if (sub === '/Link') a = j; else if (j.note === note && j.B.every((v, k) => Math.abs(v - R[k]) < .6)) { a = j.a; if (a.data) { imgs[a.img] = a.data; delete a.data; } } }
-        if (!a && !(F & 2)) a = foreign(d, sub, note, R);
+        if (!a && !(F & 34) && plainLook(d, sub)) { a = foreign(d, sub, note, R); if (a) alien = true; }
       } catch (e) { a = null; }
       if (!a) { keep.push(ref); continue; }
-      changed = true; a = { id: uid(), created: date(d), modified: date(d), author: txt(d.lookup(N('T'))), note: '', replies: [], ...a, page: pi }; annots.push(a); if (ref instanceof PDFRef) byRef[ref.tag] = a;
+      changed = true; a = { id: uid(), created: date(d), modified: date(d), author: txt(d.lookup(N('T'))), note: '', replies: [], ...a, page: pi }; annots.push(a); if (ref instanceof PDFRef) { byRef[ref.tag] = a; if (alien) { const pop = d.get(N('Popup')), l = [ref]; if (pop instanceof PDFRef && pdf.context.lookup(pop)) l.push(pop); kept.push([a, l]); } }
     }
-    for (const r of replies) { const a = byRef[r.to.tag]; if (a) { changed = true; if (!a.replies.some(x => x.text === r.r.text && x.author === r.r.author)) a.replies = [...a.replies, r.r]; } else keep.push(r.ref); }
+    for (const r of replies) { const a = byRef[r.to.tag]; if (a) { changed = true; if (!a.replies.some(x => x.text === r.r.text && x.author === r.r.author)) a.replies = [...a.replies, r.r]; const k = kept.find(x => x[0] === a); if (k) k[1].push(r.ref); } else keep.push(r.ref); }
+    if (kept.length) { page.node.set(N(KEPT), pdf.context.obj(kept.map(k => k[1]))); kept.forEach(([a], i) => { a.was = [i, print(a)]; }); }
     if (changed) keep.length ? page.node.set(N('Annots'), pdf.context.obj(keep)) : page.node.delete(N('Annots'));
   }
   if (changed || enc) { gc(pdf); bytes = await saveLib(pdf); }
@@ -245,6 +248,14 @@ export async function importAnnots(bytes) {
 }
 const SKIP = new Set(['/FreeText', '/Stamp', '/FileAttachment', '/Widget', '/Redact']);
 const date = d => { const m = /D:(\d{4})(\d\d)?(\d\d)?(\d\d)?(\d\d)?(\d\d)?/.exec(txt(d.lookup(N('M')))); return m ? Date.UTC(+m[1], (m[2] || 1) - 1, +m[3] || 1, +m[4] || 0, +m[5] || 0, +m[6] || 0) : Date.now(); };
+// What another app added is only taken over if Insula can draw it the same way. A look of its own (no colour given, blending, patterns) stays with the file.
+function plainLook(d, sub) {
+  if (sub === '/Text') return true; const ap = d.lookupMaybe(N('AP'), PDFDict)?.lookup(N('N')); if (!(ap instanceof PDFRawStream)) return true; if (!d.lookup(N('C'))) return false; if (['/Highlight', '/Underline', '/StrikeOut', '/Squiggly'].includes(sub)) return true;
+  const look = (s, deep) => { const r = s.dict.lookupMaybe(N('Resources'), PDFDict); if (!r) return true; for (const k of ['Shading', 'Pattern']) if (r.lookupMaybe(N(k), PDFDict)?.entries().length) return false; for (const [, v] of r.lookupMaybe(N('ExtGState'), PDFDict)?.entries() || []) { const b = String(d.context.lookup(v)?.lookup?.(N('BM')) ?? '/Normal'); if (!/^\/(Normal|Compatible)$/.test(b)) return false; } if (deep) for (const [, v] of r.lookupMaybe(N('XObject'), PDFDict)?.entries() || []) { const x = d.context.lookup(v); if (x instanceof PDFRawStream && String(x.dict.lookup(N('Subtype'))) === '/Form' && !look(x, false)) return false; } return true; };
+  try { return look(ap, true); } catch { return true; }
+}
+// Another app's annotation that nobody has changed is saved again exactly as it was. The page keeps the original under KEPT, and "was" says which one, and what it looked like when it came in.
+const KEPT = 'InsulaKept', print = a => { const { was, page, id, ...r } = a, s = JSON.stringify(r); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length; };
 function foreign(d, sub, note, R) {
   const color = colour(nums(d, 'C')) || '#e5261f', fill = colour(nums(d, 'IC')), op = d.lookup(N('CA'))?.asNumber?.() ?? 1, bs = d.lookupMaybe(N('BS'), PDFDict), bd = nums(d, 'Border'), width = bs?.lookup(N('W'))?.asNumber?.() ?? bd?.[2] ?? 1, dash = String(bs?.lookup(N('S'))) === '/D', base = { color, opacity: op, note, width, dash };
   const mk = { '/Highlight': 'hl', '/Underline': 'ul', '/StrikeOut': 'so', '/Squiggly': 'sq' }[sub];
@@ -282,7 +293,9 @@ export async function build(st, sources, imgs, o = {}) {
     if (under.length) { const r = await paint(env, under.flatMap(shapes)); stampPage(pdf, pg, r.ops, r.res, true); }
     const flush = async () => { if (run.length) { const r = await paint(env, run); stampPage(pdf, pg, r.ops, r.res); run = []; } };
     for (const a of top) if (a.content || (o.flatten && !['field', 'link'].includes(a.type))) run.push(...shapes(a)); await flush();
-    for (const a of top) { if (a.type === 'field') addField(pdf, pg, a); else if (!a.content && (!o.flatten || a.type === 'link')) await writeAnnot(env, pg, a, imgs); }
+    const kept = pg.node.lookupMaybe(N(KEPT), PDFArray), old = a => { if (!kept || !a.was || a.was[1] !== print(a)) return false; const l = kept.lookup(a.was[0]); if (!(l instanceof PDFArray)) return false; for (const r of l.asArray()) if (r instanceof PDFRef && pdf.context.lookup(r)) pg.node.addAnnot(r); return true; };
+    for (const a of top) { if (!o.flatten && old(a)) continue; if (a.type === 'field') addField(pdf, pg, a); else if (!a.content && (!o.flatten || a.type === 'link')) await writeAnnot(env, pg, a, imgs); }
+    pg.node.delete(N(KEPT));
   }
   if (o.flatten) try { if (pdf.catalog.AcroForm()) pdf.getForm().flatten(); } catch { }
   writeToc(pdf, st, out); addMarks(pdf, st, out);

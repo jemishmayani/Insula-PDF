@@ -17,21 +17,26 @@ export async function busy(label, fn) {
   const b = $('#busy'), p = b.querySelector('progress'); b.querySelector('b').textContent = label; p.removeAttribute('value'); b.hidden = false; await new Promise(r => setTimeout(r, 30));
   try { return await fn((k, n, m) => { p.max = n; p.value = k; if (m) b.querySelector('b').textContent = m; }); } catch (e) { console.error(e); toast(`That didn't work: ${e.message || e}`); return undefined; } finally { b.hidden = true; }
 }
-const opts = { cMapUrl: new URL('../lib/cmaps/', import.meta.url).href, cMapPacked: true, standardFontDataUrl: new URL('../lib/fonts14/', import.meta.url).href, isEvalSupported: false };
-export async function pdfOpen(bytes, password) { return pdfjs.getDocument({ data: bytes.slice(), password, worker, ...opts }).promise; }
+const opts = { cMapUrl: new URL('../lib/cmaps/', import.meta.url).href, cMapPacked: true, standardFontDataUrl: new URL('../lib/fonts14/', import.meta.url).href, wasmUrl: new URL('../lib/wasm/', import.meta.url).href, iccUrl: new URL('../lib/iccs/', import.meta.url).href };
+export async function pdfOpen(bytes, password) { const t = pdfjs.getDocument({ data: bytes.slice(), password, worker, ...opts }), d = await t.promise; d.destroy ||= () => t.destroy(); return d; }
+// stands in for a page that cannot be read
+let none; const blank = async () => (await (none ||= pdfOpen(new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R/Size 4>>\n%%EOF')))).getPage(1);
 export async function addSource(doc, bytes, sid = uid(), have) {
-  const pdf = have || await pdfOpen(bytes), pages = []; for (let i = 1; i <= pdf.numPages; i += 32) pages.push(...await Promise.all(Array.from({ length: Math.min(32, pdf.numPages - i + 1) }, (_, k) => pdf.getPage(i + k))));
+  const pdf = have || await pdfOpen(bytes), pages = [], bad = []; for (let i = 1; i <= pdf.numPages; i += 32) pages.push(...await Promise.all(Array.from({ length: Math.min(32, pdf.numPages - i + 1) }, (_, k) => pdf.getPage(i + k).catch(e => { bad.push(e); return blank(); }))));
+  if (bad.length === pdf.numPages) throw bad[0]; if (bad.length) toast(bad.length === 1 ? 'One page of this file is damaged and stays blank' : `${bad.length} pages of this file are damaged and stay blank`);
   doc.src[sid] = { bytes, pdf, pages }; return sid;
 }
 // Keeps the exact bytes of a signed file, because rewriting them would break the signature.
 function hasSig(b) { const w = [...'/ByteRange'].map(c => c.charCodeAt(0)); for (let i = b.indexOf(47); i >= 0; i = b.indexOf(47, i + 1)) if (b[i + 1] === 66 && w.every((c, k) => b[i + k] === c)) return true; return false; }
+// A damaged file, written again from what pdf.js could read of it. The rest of the app can then work with it.
+export async function rebuilt(pdf) { try { const b = await pdf.extractPages([{ document: null }]); if (!b?.length) return null; const t = await pdfOpen(b), ok = t.numPages === pdf.numPages; await t.destroy(); return ok ? b : null; } catch (e) { console.warn('could not be rebuilt', e); return null; } }
 export async function makeDoc(name, bytes, path, askPw) {
   let password, first; const given = bytes; for (;;) { try { first = await pdfOpen(bytes, password); break; } catch (e) { if (e.name !== 'PasswordException') throw new Error('this file is damaged or is not a PDF'); password = await askPw(e.code === 2); if (password == null) return null; } }
-  let enc = false; if (password !== undefined || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes.subarray(-4096)))) { try { bytes = await unlocked(bytes, password); enc = true; } catch (e) { console.warn(e); throw new Error('this file uses a protection type that cannot be unlocked here'); } }
+  let enc = false; if (password !== undefined || (await first.getMetadata().catch(() => null))?.info?.EncryptFilterName || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes.subarray(-4096)))) { try { bytes = await unlocked(bytes, password); enc = true; await importAnnots(bytes, true); } catch (e) { console.warn(e); const r = await rebuilt(first); if (r) { bytes = r; enc = true; } else throw new Error('this file uses a protection type that cannot be unlocked here'); } }
   const signed = password === undefined && !enc && hasSig(bytes) ? bytes : null, doc = { id: uid(), name, path, signed, src: {}, imgs: {}, undo: [], redo: [], dirty: false, pw: password || '', page: 0 }; if (bytes !== given) { await first.destroy(); first = null; } await fill(doc, bytes, first); return doc;
 }
 export async function fill(doc, bytes, have) {
-  const r = await importAnnots(bytes); if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
+  let r = await importAnnots(bytes); if (r.locked) { const p = have || await pdfOpen(bytes).catch(() => null), b = p && await rebuilt(p); if (b) { const q = await importAnnots(b); if (!q.locked) r = q; } if (p && p !== have) await p.destroy(); } if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
   if (have && r.bytes !== bytes) { await have.destroy(); have = null; } // nothing in it was changed, so it need not be read twice
   const sid = await addSource(doc, r.bytes, uid(), have), pages = doc.src[sid].pages.map((_, i) => ({ id: uid(), sid, idx: i, rot: 0, crop: null }));
   doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} }; doc.first = doc.st.annots; await fontsFor(doc.st.annots);
@@ -117,7 +122,7 @@ async function render(el) {
   try { await task.promise; } catch (e) { if (el._key === key) el._key = null; throw e; } if (el._key !== key || d !== S.cur) return;
   const f = await still(c); if (el._key !== key || d !== S.cur) { f.width = f.height = 0; return; } { const o = el.querySelector(':scope>canvas:not(.pv)'); if (o) { o.width = o.height = 0; o.remove(); } } el.prepend(f); { const v = el.querySelector('.pv'); if (v) el.prepend(v); } ahead(); await calm(); if (el._key !== key) return; if (swap || !el.querySelector('.tlw')) await texts(el, g, z); else sizeText(el, z); if (el._key !== key) return; if (swap) { el.querySelector('.flds')?.remove(); drawPage(el, true); } if (!el.querySelector('.flds')) await fields(el); else scaleFields(el);
 }
-function sizeText(el, z) { const w = el.querySelector('.tlw'); if (!w) return; const g = geo(el._p); w.style.cssText = `left:${-g.x * z}px;top:${-g.y * z}px;width:${g.fw * z}px;height:${g.fh * z}px;--scale-factor:${z}`; }
+function sizeText(el, z) { const w = el.querySelector('.tlw'); if (!w) return; const g = geo(el._p); w.style.cssText = `left:${-g.x * z}px;top:${-g.y * z}px;width:${g.fw * z}px;height:${g.fh * z}px;--scale-factor:${z};--total-scale-factor:${z}`; }
 async function texts(el, g, z) { el.querySelector('.tlw')?.remove(); const w = document.createElement('div'), t = document.createElement('div'); w.className = 'tlw'; t.className = 'textLayer'; w.append(t); el.append(w); sizeText(el, z); const v = g.pg.getViewport({ scale: z, rotation: g.R }); await new pdfjs.TextLayer({ textContentSource: g.pg.streamTextContent(), container: t, viewport: v }).render(); if (g.R % 180) { t.style.width = g.fh * z + 'px'; t.style.height = g.fw * z + 'px'; t.style.inset = '0 auto auto 0'; } else { t.style.width = t.style.height = ''; } }
 // The phone is short of memory. Everything here can be made again: pages out of sight, small pictures far away, and files in other tabs.
 // hard: the app is in the background, so only the page that was being read keeps its picture.
