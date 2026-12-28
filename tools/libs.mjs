@@ -3,6 +3,15 @@ import fs from 'node:fs'; import path from 'node:path';
 const N = 'node_modules/', L = 'src/lib/'; fs.rmSync(L, { recursive: true, force: true }); for (const d of ['', 'cmaps', 'fonts14', 'fonts', 'ocr', 'wasm', 'iccs']) fs.mkdirSync(L + d, { recursive: true });
 const cp = (a, b) => fs.copyFileSync(N + a, L + b), P = 'pdfjs-dist/';
 cp(P + 'legacy/build/pdf.min.mjs', 'pdf.js'); cp(P + 'legacy/build/pdf.worker.min.mjs', 'pdf.worker.js'); cp('@cantoo/pdf-lib/dist/pdf-lib.esm.min.js', 'pdf-lib.js');
+// Phones and Macs that are not up to date lack a few functions that PDF.js expects. They are added in front of it, where they are missing.
+const OLDER = `Promise.withResolvers||(Promise.withResolvers=function(){let a,b;const c=new this((x,y)=>{a=x;b=y});return{promise:c,resolve:a,reject:b}});
+globalThis.AbortSignal&&!AbortSignal.any&&(AbortSignal.any=l=>{const c=new AbortController();for(const s of l){if(s.aborted){c.abort(s.reason);break}s.addEventListener('abort',()=>c.abort(s.reason),{once:true,signal:c.signal})}return c.signal});
+URL.parse||(URL.parse=(u,b)=>{try{return new URL(u,b)}catch{return null}});
+ArrayBuffer.prototype.transfer||Object.defineProperty(ArrayBuffer.prototype,'transfer',{configurable:true,writable:true,value(n=this.byteLength){const o=n===this.byteLength?this:n<this.byteLength?this.slice(0,n):(()=>{const x=new Uint8Array(n);x.set(new Uint8Array(this));return x.buffer})();return structuredClone(o,{transfer:[o]})}});
+ArrayBuffer.prototype.transferToFixedLength||Object.defineProperty(ArrayBuffer.prototype,'transferToFixedLength',{configurable:true,writable:true,value(n){return n===undefined?this.transfer():this.transfer(n)}});
+globalThis.Response&&!Response.prototype.bytes&&(Response.prototype.bytes=async function(){return new Uint8Array(await this.arrayBuffer())});
+globalThis.Blob&&!Blob.prototype.bytes&&(Blob.prototype.bytes=async function(){return new Uint8Array(await this.arrayBuffer())});
+`; for (const f of ['pdf.js', 'pdf.worker.js']) fs.writeFileSync(L + f, OLDER + fs.readFileSync(L + f, 'utf8'));
 // pdf-lib writes a decrypted text back without marking the brackets and backslashes in it. One such text then breaks every font, colour and picture stored beside it.
 { const f = L + 'pdf-lib.js', t = fs.readFileSync(f, 'utf8'), r = /(decryptBytes\(\w+\.of\(t\)\.asBytes\(\)\);t=\w+\(r\))(\}return \w+\.of\(t\))/g; if ([...t.matchAll(r)].length !== 1) throw new Error('pdf-lib has changed: look at parseString in tools/libs.mjs again'); fs.writeFileSync(f, t.replace(r, (_, a, b) => a + '.replace(/[\\\\()\\r]/g,(c=>"\\r"===c?"\\\\r":"\\\\"+c))' + b)); }
 for (const [d, o] of [['cmaps', 'cmaps'], ['standard_fonts', 'fonts14'], ['wasm', 'wasm'], ['iccs', 'iccs']]) for (const f of fs.readdirSync(N + P + d)) if (!/quickjs/i.test(f)) /* only for scripts inside PDFs, which Insula never runs */ cp(`${P}${d}/${f}`, `${o}/${f}`);
