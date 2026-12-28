@@ -7,3 +7,5 @@ android/build/
 tests/out/
 desktop/scan-mac
 /x-*.png
+/y-*.png
+/y.pdf
