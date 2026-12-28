@@ -5,7 +5,7 @@ import { build } from './app.js';
 import * as host from './host.js';
 let warned = false; const waits = new Map();
 export const can = d => cfg.autosave !== false && !!d?.path && d.size > 0 && !d.noauto && !d.book && !(d.signed && !d.unsign) && !d.st.annots.some(a => a.type === 'redact');
-export const why = d => d.book ? 'Marks in books are kept in the app' : !d.path ? 'Not in a file yet' : cfg.autosave === false ? '' : d.signed && !d.unsign ? 'Signed file: save it yourself' : d.st.annots.some(a => a.type === 'redact') ? 'Waiting for you to apply the redactions' : d.noauto === 'changed' ? 'Another app changed this file' : d.noauto ? 'This file cannot be written to' : '';
+export const why = d => d.book ? 'Marks in books are kept in the app' : !d.path ? 'Not saved yet' : cfg.autosave === false ? '' : d.signed && !d.unsign ? 'Signed file: save it yourself' : d.st.annots.some(a => a.type === 'redact') ? 'Waiting for you to apply the redactions' : d.noauto === 'changed' ? 'Another app changed this file' : d.noauto ? 'This file cannot be written to' : '';
 bus.auto = d => { clearTimeout(waits.get(d)); if (can(d)) waits.set(d, setTimeout(() => flush(d), Math.min(45000, Math.max(cfg.autowait || 2200, (d.saveMs || 0) * 8)))); };
 export async function flush(d) {
   clearTimeout(waits.get(d)); waits.delete(d); if (!d?.dirty || !can(d)) return !d?.dirty; if (d.saving) { await d.saving; return d.dirty ? flush(d) : true; } if (S.cur === d && (S.editing || bus.acting?.() || bus.pend?.())) { bus.auto(d); return false; }
