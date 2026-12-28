@@ -16,7 +16,7 @@ export const boundsOf = pts => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (
 
 import { FACE, FACES, FONTS, fileOf } from './faces.js'; export { FONTS };
 export const cssFont = (a, size) => `${a.italic ? 'italic ' : ''}${a.bold ? '700 ' : '400 '}${size}px ${FONTS[a.font] || FONTS.sans}`;
-const mctx = document.createElement('canvas').getContext('2d'); let widths = new Map();
+const mctx = (globalThis.document ? document.createElement('canvas') : new OffscreenCanvas(1, 1)).getContext('2d'); let widths = new Map();
 export const measure = (s, a, size) => { const k = `${a.font || ''}|${a.bold ? 1 : 0}${a.italic ? 1 : 0}|${s}`; let w = widths.get(k); if (w === undefined) { mctx.font = cssFont(a, 100); w = mctx.measureText(s).width / 100; if (widths.size > 9000) widths = new Map(); widths.set(k, w); } return w * size + (a.ls || 0) * [...s].length; };
 // Fonts load the first time they are needed. Until then widths would be wrong, so whoever draws waits for this.
 const have = new Set(['sans', 'serif', 'mono']); export const lacks = l => [...new Set(l.flatMap(a => [a.font, ...(a.runs || []).map(r => r.s.font)]).filter(f => f && FACE[f] && !have.has(f)))];

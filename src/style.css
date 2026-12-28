@@ -345,3 +345,7 @@ dialog.full:not(.big):not(.set):not(#cmdk){height:calc(100dvh - var(--kb));max-h
 @media(min-width:761px){#left{width:calc(200px*var(--t) + 14px)}#leftTabs{gap:0}#leftTabs button{padding-inline:4px;font-size:calc(14.5px*var(--t));min-width:0}.tb>div:has(>:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}.tb button{font-size:calc(14px*min(var(--t),1.12))}}
 /* pdf.js measures letters on a canvas that it adds to the body, and expects it to be hidden. Without this rule it took up room as a black area. */
 .hiddenCanvasElement,.hiddenCopyElement,body>canvas{display:none!important}
+/* ---------- 1.8 ---------- */
+/* the first page while the rest is being prepared, with a thin line that moves */
+#peek{position:absolute;inset:0;z-index:40;background:var(--desk);overflow:hidden;display:flex;justify-content:center;align-items:flex-start;padding-top:24px}#peek canvas{flex:none;background:#fff}#peek i{position:absolute;top:0;left:0;height:3px;width:32%;background:var(--gold);border-radius:3px;animation:peek 1.1s ease-in-out infinite alternate}@keyframes peek{from{transform:translateX(0)}to{transform:translateX(212%)}}
+@media(max-width:760px){#peek{padding-top:10px}}#busy.slim{background:none;pointer-events:none}#busy.slim>div{display:none}

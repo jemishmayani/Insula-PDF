@@ -28,15 +28,25 @@ export async function addSource(doc, bytes, sid = uid(), have) {
 }
 // Keeps the exact bytes of a signed file, because rewriting them would break the signature.
 function hasSig(b) { const w = [...'/ByteRange'].map(c => c.charCodeAt(0)); for (let i = b.indexOf(47); i >= 0; i = b.indexOf(47, i + 1)) if (b[i + 1] === 66 && w.every((c, k) => b[i + k] === c)) return true; return false; }
+// Work that can happen beside the app (prep.js). Small files are done here at once, and so is everything if the helper cannot start.
+let aid = null, aidEnd = 0, jobs = 0; const waitsFor = new Map(), HERE = { importAnnots, unlocked };
+function helper() { if (aid) return aid; const w = new Worker(new URL('./prep.js', import.meta.url), { type: 'module' }); w.ready = new Promise((ok, no) => { w.onerror = e => { no(new Error('the helper did not start')); for (const f of waitsFor.values()) f({ gone: true }); waitsFor.clear(); aid = null; }; w.onmessage = e => { if (e.data.up) ok(); else { waitsFor.get(e.data.id)?.(e.data); waitsFor.delete(e.data.id); } }; }); return aid = w; }
+async function aside(job, bytes, ...more) {
+  if (bytes.length < 1.5e6) return HERE[job](bytes, ...more); let r; clearTimeout(aidEnd);
+  try { const w = helper(); await Promise.race([w.ready, new Promise((_, no) => setTimeout(no, 8000, new Error('the helper is slow to start')))]); const id = ++jobs; r = await new Promise(ok => { waitsFor.set(id, ok); const c = bytes.slice(); w.postMessage({ id, job, args: [c, ...more] }, [c.buffer]); }); if (r.gone) throw new Error('the helper stopped'); } catch (e) { console.warn(e); return HERE[job](bytes, ...more); }
+  aidEnd = setTimeout(() => { if (!waitsFor.size) { aid?.terminate(); aid = null; } }, 20000); if (r.e) throw new Error(r.e); return r.r?.same ? { ...r.r, bytes } : r.r;
+}
 // A damaged file, written again from what pdf.js could read of it. The rest of the app can then work with it.
 export async function rebuilt(pdf) { try { const b = await pdf.extractPages([{ document: null }]); if (!b?.length) return null; const t = await pdfOpen(b), ok = t.numPages === pdf.numPages; await t.destroy(); return ok ? b : null; } catch (e) { console.warn('could not be rebuilt', e); return null; } }
-export async function makeDoc(name, bytes, path, askPw) {
+// peek: called as soon as the pages can be drawn, long before the file is ready to be edited
+export async function makeDoc(name, bytes, path, askPw, peek) {
   let password, first; const given = bytes; for (;;) { try { first = await pdfOpen(bytes, password); break; } catch (e) { if (e.name !== 'PasswordException') throw new Error('this file is damaged or is not a PDF'); password = await askPw(e.code === 2); if (password == null) return null; } }
-  let enc = false; if (password !== undefined || (await first.getMetadata().catch(() => null))?.info?.EncryptFilterName || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes.subarray(-4096)))) { try { bytes = await unlocked(bytes, password); enc = true; await importAnnots(bytes, true); } catch (e) { console.warn(e); const r = await rebuilt(first); if (r) { bytes = r; enc = true; } else throw new Error('this file uses a protection type that cannot be unlocked here'); } }
+  if (bytes.length > 1.5e6) peek?.(first);
+  let enc = false; if (password !== undefined || (await first.getMetadata().catch(() => null))?.info?.EncryptFilterName || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes.subarray(-4096)))) { try { bytes = await aside('unlocked', bytes, password); enc = true; await aside('importAnnots', bytes, true); } catch (e) { console.warn(e); const r = await rebuilt(first); if (r) { bytes = r; enc = true; } else throw new Error('this file uses a protection type that cannot be unlocked here'); } }
   const signed = password === undefined && !enc && hasSig(bytes) ? bytes : null, doc = { id: uid(), name, path, signed, src: {}, imgs: {}, undo: [], redo: [], dirty: false, pw: password || '', page: 0 }; if (bytes !== given) { await first.destroy(); first = null; } await fill(doc, bytes, first); return doc;
 }
 export async function fill(doc, bytes, have) {
-  let r = await importAnnots(bytes); if (r.locked) { const p = have || await pdfOpen(bytes).catch(() => null), b = p && await rebuilt(p); if (b) { const q = await importAnnots(b); if (!q.locked) r = q; } if (p && p !== have) await p.destroy(); } if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
+  let r = await aside('importAnnots', bytes); if (r.locked) { const p = have || await pdfOpen(bytes).catch(() => null), b = p && await rebuilt(p); if (b) { const q = await importAnnots(b); if (!q.locked) r = q; } if (p && p !== have) await p.destroy(); } if (r.locked) toast('This file has an unusual structure: you can read it, but saving changes may not work'); Object.assign(doc.imgs, r.imgs);
   if (have && r.bytes !== bytes) { await have.destroy(); have = null; } // nothing in it was changed, so it need not be read twice
   const sid = await addSource(doc, r.bytes, uid(), have), pages = doc.src[sid].pages.map((_, i) => ({ id: uid(), sid, idx: i, rot: 0, crop: null }));
   doc.st = { pages, annots: r.annots.map(a => ({ ...a, page: pages[a.page].id })), form: {}, primary: sid, marks: [], meta: {} }; doc.first = doc.st.annots; await fontsFor(doc.st.annots);
