@@ -356,7 +356,7 @@ dialog.full:not(.big):not(.set):not(#cmdk){height:calc(100dvh - var(--kb));max-h
 @media(max-width:760px){.hi{flex-direction:column;text-align:center;gap:12px}.hi .hb{justify-content:center}}
 /* ---------- 1.8.1 ---------- */
 /* sheets on phones: only the contents scroll. The handle, the title and the buttons keep their places, and the whole sheet can be pulled down (motion.js) */
-@media(max-width:760px){dialog:not(.big):not(.set):not(#cmdk):not(.full):not(.at){scale:none;transition-duration:.26s}dialog[open]:not(.big):not(.set):not(#cmdk):not(.full):not(.at){display:flex;flex-direction:column;overflow:hidden}
+@media(max-width:760px){dialog:not(.big):not(.set):not(#cmdk):not(.full):not(.at){scale:none;transition-duration:.26s}dialog[open]:not(.big):not(.set):not(#cmdk):not(.full):not(.at){display:flex;flex-direction:column;overflow:hidden;touch-action:none}
 dialog:not(.big):not(.set):not(#cmdk):not(.full):not(.at)>form{flex:0 1 auto;min-height:0;max-height:none}dialog.menu:not(.at)>h3{flex:none}dialog.menu:not(.at)>[role]{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 dialog:not(.big):not(.set):not(.full) .db{overscroll-behavior:contain}dialog:not(.big):not(.set):not(.full) .db:not(:last-child){-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),#0000);mask-image:linear-gradient(#000 calc(100% - 14px),#0000)}
 .df{flex:none;padding-top:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}form>.db:last-child{padding-bottom:calc(20px + env(safe-area-inset-bottom))}

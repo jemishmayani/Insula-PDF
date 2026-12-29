@@ -24,14 +24,14 @@ HTMLDialogElement.prototype.remove = function () { if (this._shown && this.isCon
 const low = matchMedia('(max-width:760px)'); export const isSheet = d => low.matches && d.matches(':not(.big):not(.set):not(.full):not(.at):not(#cmdk)');
 export const leave = d => { if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); }; // the same as the Back button: a dialog that asks first still does
 function pull(d) {
-  let p = null; const end = e => { const q = p; p = null; if (!q?.on) return; const far = Math.min(160, d.offsetHeight * .35), quick = e.timeStamp - q.t < 90 && q.v > .45 && q.d > 20; d.style.transition = ''; if (e.type === 'touchend' && !e.touches.length && (q.d > far || quick)) leave(d); d.style.translate = ''; };
+  let p = null; const end = e => { const q = p, l = e.changedTouches?.[0]; p = null; if (!q?.on) return; if (e.type === 'touchend' && l) q.d = Math.max(0, l.clientY - q.y); const far = Math.min(160, d.offsetHeight * .35), quick = e.timeStamp - q.t < 90 && q.v > .45 && q.d > 20; d.style.transition = ''; if (e.type === 'touchend' && !e.touches.length && (q.d > far || quick)) leave(d); d.style.translate = ''; };
   d.addEventListener('touchstart', e => {
     if (p || e.touches.length > 1) { end(e); return; } const t = e.touches[0], x = e.target; if (!d.open || !isSheet(d) || x.closest?.('dialog') !== d || t.clientY < d.getBoundingClientRect().top || x.closest('input,textarea,canvas,.sv,.grip,[contenteditable]')) return;
     for (let s = x; s !== d; s = s.parentElement) if (s.scrollTop > 0) return; p = { x: t.clientX, y: t.clientY, on: false, d: 0, v: 0, t: e.timeStamp };
   }, { passive: true });
   d.addEventListener('touchmove', e => {
     if (!p) return; const t = e.touches[0], dy = t.clientY - p.y;
-    if (!p.on) { if (!dy && t.clientX === p.x) return; if (!e.cancelable || dy <= Math.abs(t.clientX - p.x) || !getSelection().isCollapsed) { p = null; return; } p.on = true; p.y = t.clientY; d.style.transition = 'none'; d.querySelectorAll('.rip').forEach(r => r.remove()); }
+    if (!p.on) { if (!dy && t.clientX === p.x) return; if (!e.cancelable || dy <= Math.abs(t.clientX - p.x) || !getSelection().isCollapsed) { p = null; return; } p.on = true; p.y += Math.min(dy, 12); d.style.transition = 'none'; d.querySelectorAll('.rip').forEach(r => r.remove()); }
     e.preventDefault(); const to = Math.max(0, t.clientY - p.y), dt = e.timeStamp - p.t; if (dt > 0) p.v = p.v * .4 + (to - p.d) / dt * .6; p.d = to; p.t = e.timeStamp; d.style.translate = `0 ${to}px`;
   }, { passive: false });
   d.addEventListener('touchend', end); d.addEventListener('touchcancel', end);
