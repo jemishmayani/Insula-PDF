@@ -149,7 +149,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, avd-name: newest, emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim", script: adb install -r apk/*.apk && bash android/keys.sh new soft; bash android/tablet.sh }
+        with: { api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, avd-name: newest, emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim", script: adb install -r apk/*.apk && bash android/sheet.sh new soft; bash android/keys.sh new soft; bash android/tablet.sh }
       - uses: actions/upload-artifact@v4
         with: { name: android, path: apk, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
