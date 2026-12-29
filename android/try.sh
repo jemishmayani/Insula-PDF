@@ -5,13 +5,12 @@ A=com.insula.pdf/.MainActivity; pic() { adb exec-out screencap -p > "tests/out/a
 adb logcat -c; adb shell am start -W -n $A; sleep 25; pic home
 # The same steps as in the recording of 29 December: Settings, Updates and about, Keyboard shortcuts, then the handle is pulled down.
 at() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1" | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '; }
-tap() { set -- $(at "$1"); [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
-S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}; tap "Settings"; sleep 2; tap "Updates and about"; sleep 2; tap "Keyboard shortcuts"; sleep 2; pic sheet
-if [ -z "$(at 'Find any command')" ]; then echo "::warning::android: the list of shortcuts did not open, so the handle was not tried"; else
-  set -- $(at "Find any command"); Y=$(($2-H*7/100)); adb shell input swipe $((W/2)) $Y $((W/2)) $((Y+H*40/100)) 350; sleep 2; pic sheet-pulled
-  [ -z "$(at 'Find any command')" ] || { echo "::error::android: pulling the handle did not close the sheet"; exit 1; }
-  [ -n "$(at 'Keyboard shortcuts')" ] || { echo "::error::android: Settings did not stay open under the sheet"; exit 1; }
-fi
+# The first looks can come back empty, because the page only describes itself once somebody asks.
+spot() { for i in 1 2 3 4 5 6 7 8; do B=$(at "$1"); [ -n "$B" ] && return 0; sleep 2; done; return 1; }
+press() { spot "$1" || { echo "::error::android: '$1' is not on the screen. What is: $(adb shell cat /sdcard/u.xml | grep -oE '(text|content-desc|resource-id)="[^"]{1,40}"' | sort -u | head -40 | tr '\n' ' ')"; pic lost; exit 1; }; set -- $B; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 2; }
+S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}; press "Settings"; press "Updates and about"; press "Keyboard shortcuts"; pic sheet
+spot "Find any command" || { echo "::error::android: the list of shortcuts did not open"; exit 1; }; set -- $B; Y=$(($2-H*7/100)); adb shell input swipe $((W/2)) $Y $((W/2)) $((Y+H*40/100)) 350; sleep 2; pic sheet-pulled
+spot "Keyboard shortcuts" || { echo "::error::android: Settings did not stay open under the sheet"; exit 1; }; adb shell cat /sdcard/u.xml | grep -q 'Find any command' && { echo "::error::android: pulling the handle did not close the sheet"; exit 1; }; echo "SHEET opened, pulled down, Settings still open"
 adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez guide true; sleep 25; pic pdf
 # The keyboard: open it for a search, close it, and make sure the page fills the screen again.
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
