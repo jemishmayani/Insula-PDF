@@ -1,22 +1,22 @@
-This version adds no new tools. It makes the ones you have faster and more dependable.
+**Panels on phones move the way you expect**
 
-**Faster**
+- Pull a panel down by its handle to close it. Before, the handle did nothing and the whole panel slid up and down a little instead
+- Only the list inside a panel scrolls. The title and the buttons keep their places, and the last button is no longer cut off at the bottom of the screen
+- A tap beside a panel closes it, unless you have typed or drawn something in it
+- Keyboard shortcuts and Open source licences open over Settings. When you close them, you are back where you were
 
-- Large PDFs show their first page while the rest is still being prepared, with a thin line at the top in place of the "Opening" box
-- Unlocking a protected file and reading its marks no longer hold up the screen
+**Smoother**
 
-**More dependable**
+- The home screen no longer blinks when you come back from Settings
+- Work that is done at once no longer dims the screen for a moment
+- Going back in Settings slides back, and the list stays where you left it
 
-- Checked with about 1,300 PDFs of every kind: old, damaged, protected, archive (PDF/A), forms and scans
-- Damaged files that used to fail are repaired when they open, and can be marked and saved
-- Archive files (PDF/A) can be saved
-- Marks made in other apps stay exactly as they were if you do not change them
-- A newer PDF engine, with better colours and pictures
+**Also fixed**
 
-**Tidier**
+- Short messages, such as "Recent files cleared", were hidden behind Settings and other panels. They now show on top
+- The ripple under your finger showed in the wrong place inside panels
+- iPhone: the title of Settings no longer lies under the clock
 
-- One set of text sizes, corners, spacing and colours on every screen
-- A short welcome at the first start, with the guide one tap away
-- The empty Annotations and Comments panels say what to do and start it for you
+Everything else new in 1.8 is listed in [the notes for 1.8.0](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.8.0).
 
 The installers are not signed with a paid certificate, so Windows and macOS show a warning the first time. The readme explains how to open them. To update, install over the old version: your settings and recent files stay.

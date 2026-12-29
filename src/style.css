@@ -354,3 +354,14 @@ dialog.full:not(.big):not(.set):not(#cmdk){height:calc(100dvh - var(--kb));max-h
 /* first start */
 .hi{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:20px;margin:0 0 20px;background:var(--pan);border-radius:20px}.hi .logo{width:72px;height:72px;border-radius:20px;flex:none}.hi .logo svg{padding:8px}.hi h2{font-size:var(--f5);font-weight:600;margin:0}.hi p{color:var(--mut);margin:4px 0 0}.hi .hb{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.hi button{padding:8px 16px;color:var(--ink)}.hi .pri{color:var(--onink)}
 @media(max-width:760px){.hi{flex-direction:column;text-align:center;gap:12px}.hi .hb{justify-content:center}}
+/* ---------- 1.8.1 ---------- */
+/* sheets on phones: only the contents scroll. The handle, the title and the buttons keep their places, and the whole sheet can be pulled down (motion.js) */
+@media(max-width:760px){dialog:not(.big):not(.set):not(#cmdk):not(.full):not(.at){scale:none;transition-duration:.26s}dialog[open]:not(.big):not(.set):not(#cmdk):not(.full):not(.at){display:flex;flex-direction:column;overflow:hidden}
+dialog:not(.big):not(.set):not(#cmdk):not(.full):not(.at)>form{flex:0 1 auto;min-height:0;max-height:none}dialog.menu:not(.at)>h3{flex:none}dialog.menu:not(.at)>[role]{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+dialog:not(.big):not(.set):not(.full) .db{overscroll-behavior:contain}dialog:not(.big):not(.set):not(.full) .db:not(:last-child){-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),#0000);mask-image:linear-gradient(#000 calc(100% - 14px),#0000)}
+.df{flex:none;padding-top:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}form>.db:last-child{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.sh{padding-top:calc(8px + env(safe-area-inset-top))}.set section{padding-bottom:calc(30px + env(safe-area-inset-bottom))}.sc{overscroll-behavior:contain}.set.idx.bak .sc{animation:slback .2s ease-out}@keyframes slback{from{transform:translateX(-22px);opacity:.3}to{transform:none;opacity:1}}}
+/* short messages lie above everything, dialogs included */
+#toast{right:auto;bottom:auto;margin:0;border:0;overflow:visible;width:max-content}@starting-style{#toast:popover-open{opacity:0}}
+/* work that is done at once does not make the screen blink */
+#busy{animation:busy .15s .15s ease-out both}@keyframes busy{from{opacity:0}to{opacity:1}}

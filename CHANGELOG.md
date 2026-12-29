@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.8.1
+
+Panels on phones keep still, follow your finger and close when you pull them down, and Settings stays open underneath. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.8.0
 
-Large files show their first page much sooner, damaged and unusual PDFs open and save, and every screen follows one set of sizes and colours. See [the release notes](docs/RELEASE_NOTES.md).
+Large files show their first page much sooner, damaged and unusual PDFs open and save, and every screen follows one set of sizes and colours. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.8.0).
 
 ## 1.7.3
 

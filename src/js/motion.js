@@ -18,8 +18,24 @@ let n = 0; export function watch(root) { const id = root.id || 'd' + (++n), f = 
 for (const q of ['#strip', '#tabs', '#leftTabs', '#props']) watch(document.querySelector(q));
 // Dialogs: the highlight works inside them, and a closed one stays just long enough to glide away.
 const show = HTMLDialogElement.prototype.showModal, gone = Element.prototype.remove;
-HTMLDialogElement.prototype.showModal = function () { show.call(this); this._shown = true; watch(this); };
-HTMLDialogElement.prototype.remove = function () { if (this._shown && this.isConnected && moving() && CSS.supports('transition-behavior', 'allow-discrete')) { this.inert = true; setTimeout(() => gone.call(this), 260); } else gone.call(this); };
+HTMLDialogElement.prototype.showModal = function () { if (!this._shown && isSheet(this)) pull(this); show.call(this); this._shown = true; watch(this); };
+HTMLDialogElement.prototype.remove = function () { if (this._shown && this.isConnected && moving() && CSS.supports('transition-behavior', 'allow-discrete')) { this.inert = true; setTimeout(() => gone.call(this), 300); } else gone.call(this); };
+// Sheets on phones: one follows the finger down and closes, from its handle and title at any time, and from its contents once they are at their top.
+const low = matchMedia('(max-width:760px)'); export const isSheet = d => low.matches && d.matches(':not(.big):not(.set):not(.full):not(.at):not(#cmdk)');
+export const leave = d => { if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); }; // the same as the Back button: a dialog that asks first still does
+function pull(d) {
+  let p = null; const end = e => { const q = p; p = null; if (!q?.on) return; const far = Math.min(160, d.offsetHeight * .35), quick = e.timeStamp - q.t < 90 && q.v > .45 && q.d > 20; d.style.transition = ''; if (e.type === 'touchend' && !e.touches.length && (q.d > far || quick)) leave(d); d.style.translate = ''; };
+  d.addEventListener('touchstart', e => {
+    if (p || e.touches.length > 1) { end(e); return; } const t = e.touches[0], x = e.target; if (!d.open || !isSheet(d) || x.closest?.('dialog') !== d || t.clientY < d.getBoundingClientRect().top || x.closest('input,textarea,canvas,.sv,.grip,[contenteditable]')) return;
+    for (let s = x; s !== d; s = s.parentElement) if (s.scrollTop > 0) return; p = { x: t.clientX, y: t.clientY, on: false, d: 0, v: 0, t: e.timeStamp };
+  }, { passive: true });
+  d.addEventListener('touchmove', e => {
+    if (!p) return; const t = e.touches[0], dy = t.clientY - p.y;
+    if (!p.on) { if (!dy && t.clientX === p.x) return; if (!e.cancelable || dy <= Math.abs(t.clientX - p.x) || !getSelection().isCollapsed) { p = null; return; } p.on = true; p.y = t.clientY; d.style.transition = 'none'; d.querySelectorAll('.rip').forEach(r => r.remove()); }
+    e.preventDefault(); const to = Math.max(0, t.clientY - p.y), dt = e.timeStamp - p.t; if (dt > 0) p.v = p.v * .4 + (to - p.d) / dt * .6; p.d = to; p.t = e.timeStamp; d.style.translate = `0 ${to}px`;
+  }, { passive: false });
+  d.addEventListener('touchend', end); d.addEventListener('touchcancel', end);
+}
 export const unfold = el => { if (!el || !moving()) return; const h = el.offsetHeight; el.style.overflow = 'hidden'; el.animate([{ height: 0, opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 220, easing: EASE }).onfinish = () => { el.style.overflow = ''; }; };
 export const fold = async el => { if (!el || !moving()) return; el.style.overflow = 'hidden'; await el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: 0, opacity: 0, paddingBottom: 0 }], { duration: 170, easing: EASE }).finished.catch(() => { }); };
 export const turn = (el, from) => { if (el && moving()) el.animate([{ transform: `rotate(${from}deg)` }, {}], { duration: 220, easing: EASE }); };

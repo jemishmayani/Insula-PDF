@@ -12,7 +12,8 @@ export const bus = {}; // filled in by the other modules
 export const cfg = Object.assign({ author: 'Me', theme: '', styles: {}, sigs: [], stamps: [], scale: 2.54 / 72, unit: 'cm', finger: true, smart: false }, JSON.parse(localStorage.getItem('insula') || '{}'));
 export const saveCfg = () => { try { localStorage.setItem('insula', JSON.stringify(cfg)); } catch { toast('Settings could not be stored'); } };
 export const cur = () => S.cur;
-let tt; export function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3600); }
+// A short message. It is shown as a popover, because anything else would stay hidden behind an open dialog such as Settings.
+let tt; export function toast(m) { const t = $('#toast'), pop = !!t.showPopover, up = () => t.matches(':popover-open'); clearTimeout(tt); if (pop) { t.popover = 'manual'; if (up() && $('dialog[open]')) t.hidePopover(); if (!up()) t.showPopover(); } t.textContent = m; t.classList.add('on'); tt = setTimeout(() => { t.classList.remove('on'); if (pop) tt = setTimeout(() => { if (up()) t.hidePopover(); }, 240); }, 3600); }
 export async function busy(label, fn) {
   const b = $('#busy'), p = b.querySelector('progress'); b.querySelector('b').textContent = label; p.removeAttribute('value'); b.hidden = false; await new Promise(r => setTimeout(r, 30));
   try { return await fn((k, n, m) => { p.max = n; p.value = k; if (m) b.querySelector('b').textContent = m; }); } catch (e) { console.error(e); toast(`That didn't work: ${e.message || e}`); return undefined; } finally { b.hidden = true; }
