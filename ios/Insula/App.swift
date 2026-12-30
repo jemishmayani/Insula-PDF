@@ -96,7 +96,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNaviga
             guard let u = temp(b) else { reply(id, false); return }
             let s = UIActivityViewController(activityItems: [u], applicationActivities: nil); s.popoverPresentationController?.sourceView = web; s.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.midX, y: 60, width: 1, height: 1); top?.present(s, animated: true); reply(id, true)
         case "print":
-            if let s = b["data"] as? String, let d = Data(base64Encoded: s) { let p = UIPrintInteractionController.shared; p.printingItem = d; p.present(animated: true) }; reply(id, true)
+            if let s = b["data"] as? String, let d = Data(base64Encoded: s) { let p = UIPrintInteractionController.shared; p.printingItem = d; if !p.present(animated: true, completionHandler: { [weak self] _, done, _ in self?.reply(id, done) }) { reply(id, "none") } } else { reply(id, "bad") }
         case "pick": // the file list. Files are opened in place, so changes can go back into them; the path is a bookmark that survives a restart
             let ext = (b["accept"] as? String ?? "").split(separator: ",").map(String.init); var t: [UTType] = ext.compactMap { $0.hasPrefix(".") ? UTType(filenameExtension: String($0.dropFirst())) : $0 == "image/*" ? .image : UTType(mimeType: $0) }; if t.isEmpty { t = [.data] }
             picking = id; let p = UIDocumentPickerViewController(forOpeningContentTypes: Array(Set(t)), asCopy: false); p.allowsMultipleSelection = b["many"] as? Bool ?? false; p.delegate = self; top?.present(p, animated: true)

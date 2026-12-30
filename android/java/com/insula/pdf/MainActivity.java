@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
             fill(i); settle(); return Build.VERSION.SDK_INT >= 30 ? Space.none(i) : i.consumeSystemWindowInsets(); // the page gets zeros: it must not make room for the keyboard a second time, nor keep that room later
         } });
+        if (Build.VERSION.SDK_INT >= 30) Glide.watch(this, root);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); /* or the camera picture stays still after Android asks for permission */ s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportZoom(false); s.setTextZoom(100);
@@ -91,7 +92,18 @@ public class MainActivity extends Activity {
         keyboard = s[4]; keys();
         if (s[0] != root.getPaddingLeft() || s[1] != root.getPaddingTop() || s[2] != root.getPaddingRight() || s[3] != root.getPaddingBottom()) { root.setPadding(s[0], s[1], s[2], s[3]); root.requestLayout(); web.invalidate(); }
     }
-    private void keys() { web.evaluateJavascript("window.insulaKeys&&insulaKeys(" + keyboard + ")", null); }
+    // While the keyboard slides, the page is told each step (insulaLift), and the last word is given when it stands still.
+    private long sliding; private void keys() { web.evaluateJavascript("window.insulaKeys&&insulaKeys(" + keyboard + "," + (sliding > 0 && SystemClock.uptimeMillis() - sliding < 1500) + ")", null); }
+    private static final class Glide extends WindowInsetsAnimation.Callback {
+        private final MainActivity a; private int last = -1; private Glide(MainActivity a) { super(DISPATCH_MODE_CONTINUE_ON_SUBTREE); this.a = a; }
+        static void watch(MainActivity a, View v) { v.setWindowInsetsAnimationCallback(new Glide(a)); }
+        @Override public void onPrepare(WindowInsetsAnimation n) { if ((n.getTypeMask() & WindowInsets.Type.ime()) != 0) { a.sliding = SystemClock.uptimeMillis(); last = -1; } }
+        @Override public WindowInsets onProgress(WindowInsets i, List<WindowInsetsAnimation> l) {
+            if (a.sliding > 0 && a.web != null) { int k = Math.max(0, i.getInsets(WindowInsets.Type.ime()).bottom - i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).bottom); if (k != last) { last = k; a.web.evaluateJavascript("window.insulaLift&&insulaLift(" + k + ")", null); } }
+            return i;
+        }
+        @Override public void onEnd(WindowInsetsAnimation n) { if ((n.getTypeMask() & WindowInsets.Type.ime()) != 0) { a.sliding = 0; if (a.web != null) a.keys(); } }
+    }
     private void compare() {
         if (root == null || web == null || isFinishing()) return;
         web.evaluateJavascript("(function(){var a=document.activeElement,v=window.visualViewport;return [a&&!a.readOnly&&(a.isContentEditable||a.tagName=='TEXTAREA'||a.tagName=='INPUT'&&!/^(checkbox|radio|button|range|color|file|submit)$/.test(a.type))?1:0,innerHeight*devicePixelRatio,v?v.height*v.scale*devicePixelRatio:innerHeight*devicePixelRatio,(function(){var l=document.elementsFromPoint(innerWidth/2,innerHeight-1),i,c;for(i=0;i<l.length;i++){if(/^(CANVAS|VIDEO|IMG)$/.test(l[i].tagName))return 1;c=(getComputedStyle(l[i]).backgroundColor.match(/[\\d.]+/g)||[0,0,0,0]).map(Number);if(c.length<4||c[3]>.9)return c[0]+c[1]+c[2]<24?1:0}return 1})()].join(' ')})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) {
@@ -221,7 +233,7 @@ public class MainActivity extends Activity {
 
     /** What the shared app may ask of the phone. */
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; keys(); flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); if (getIntent().getBooleanExtra("sheet", false)) js("insulaSheetTest()"); if (getIntent().getBooleanExtra("print", false)) js("insulaPrintTest()"); } }); }
+        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; keys(); flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); if (getIntent().getBooleanExtra("sheet", false)) js("insulaSheetTest()"); if (getIntent().getBooleanExtra("print", false)) js("insulaPrintTest()"); if (getIntent().getBooleanExtra("smooth", false)) js("insulaSmoothTest()"); } }); }
         @JavascriptInterface public void begin(String id, String name) throws IOException { File f = new File(getCacheDir(), "part" + System.nanoTime()); new FileOutputStream(f).close(); parts.put(id, f); names.put(id, safe(name)); }
         @JavascriptInterface public void chunk(String id, String b64) throws IOException { FileOutputStream o = new FileOutputStream(parts.get(id), true); o.write(Base64.decode(b64, Base64.NO_WRAP)); o.close(); }
         @JavascriptInterface public void finish(final String id, String path) { runOnUiThread(new Runnable() { @Override public void run() {

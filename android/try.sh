@@ -28,5 +28,6 @@ bad=sum(sum(abs(p-q) for p,q in zip(c,d))>60 for y in (h*90//100,h*93//100) for 
 print('different points in the bottom bar:',bad); sys.exit(bad>16)
 P
 bash android/print.sh now || exit 1
+bash android/smooth.sh now || exit 1
 # The page fills the screen after the keyboard, in many ways, and mends itself when it does not.
 bash android/keys.sh now || exit 1

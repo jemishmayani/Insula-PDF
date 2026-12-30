@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.8.3
+
+Printing opens, moves and closes without flashes or jumps. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.8.2
 
-A print preview, and annotations are printed on phones. See [the release notes](docs/RELEASE_NOTES.md).
+A print preview, and annotations are printed on phones. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.8.2).
 
 ## 1.8.1
 
