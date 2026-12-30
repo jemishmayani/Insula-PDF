@@ -145,9 +145,10 @@ public class MainActivity extends Activity {
     private void hideKeys() { ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(), 0); }
     @Override protected void onStop() { hideKeys(); super.onStop(); away(2); } // some phones lose the keyboard while the app is away, but keep its room
     private void again() { if (root == null) return; nudges = 0; seen = ""; root.requestApplyInsets(); settle(); }
-    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) again(); away(on ? 0 : 1); }
+    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) again(); }
     private void away(int k) { if (web != null && ready && !gone) js("window.insulaAway&&insulaAway(" + k + ")"); } // the print screen waits for this: see covered() in host.js
-    @Override protected void onResume() { super.onResume(); again(); }
+    @Override protected void onResume() { super.onResume(); again(); away(0); }
+    @Override protected void onPause() { super.onPause(); away(1); }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); again(); }
     @Override public void onMultiWindowModeChanged(boolean in, android.content.res.Configuration c) { super.onMultiWindowModeChanged(in, c); again(); }
 
