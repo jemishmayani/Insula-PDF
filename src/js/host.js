@@ -32,7 +32,7 @@ export async function save(name, data, path) {
 export async function write(path, b, size) { if (D) return D.write(path, b, size); if (A) { const id = String(++seq); A.begin(id, 'part.pdf'); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = r; A.write(id, path, size); }); } if (I) return ask('write', { path, size, data: toB64(b) }); return window.insulaTestWrite ? window.insulaTestWrite(path, b, size) : false; }
 export async function share(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); A.share(id); } else if (I) await ask('share', { name, data: toB64(b) }); }
 export const canShare = !!(A || I), nativePrint = !!(A || I);
-export async function print(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = r; if (window.oldPrint) { A.printOld(id); r('ok'); } else A.print(id); }); } return await ask('print', { name, data: toB64(b) }); }
+export async function print(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = r; A.print(id); }); } return await ask('print', { name, data: toB64(b) }); }
 export const link = u => { if (!/^(https?|mailto|tel):/i.test(u)) return; if (D) D.link(u); else if (A) A.link(u); else if (I) ask('link', { url: u }); else window.open(u, '_blank', 'noopener'); };
 export const speech = {
   ok: !!(A || window.speechSynthesis),

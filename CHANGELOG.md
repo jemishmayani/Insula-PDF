@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.8.2
+
+A print preview, and annotations are printed on phones. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.8.1
 
-Panels on phones keep still, follow your finger and close when you pull them down, and Settings stays open underneath. See [the release notes](docs/RELEASE_NOTES.md).
+Panels on phones keep still, follow your finger and close when you pull them down, and Settings stays open underneath. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.8.1).
 
 ## 1.8.0
 

@@ -282,7 +282,7 @@ export async function build(st, sources, imgs, o = {}) {
     const used = new Set(), libs = {}; out = [];
     for (const p of orig) for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) { const v = p.node.getInheritableAttribute(N(k)); if (v) p.node.set(N(k), v); }
     const want = {}; st.pages.forEach((p, i) => { if (p.sid === st.primary && !used.has(p.idx)) { used.add(p.idx); out[i] = orig[p.idx]; } else (want[p.sid] ||= []).push(i); });
-    for (const sid in want) { let lib = pdf; if (sid !== st.primary) { lib = await loadLib(sources[sid]); try { if (lib.catalog.AcroForm()) lib.getForm().flatten(); } catch { } } const c = await pdf.copyPages(lib, want[sid].map(i => st.pages[i].idx)); want[sid].forEach((i, k) => out[i] = c[k]); }
+    for (const sid in want) { let lib = pdf; if (sid !== st.primary) { lib = await loadLib(sources[sid]); try { if (lib.catalog.AcroForm()) fixMarks(lib, '/Widget'); } catch { } } const c = await pdf.copyPages(lib, want[sid].map(i => st.pages[i].idx)); want[sid].forEach((i, k) => out[i] = c[k]); }
     setTree(pdf, out);
   }
   env.pageRef = id => { const i = st.pages.findIndex(p => p.id === id); return i < 0 ? null : out[i].ref; };
@@ -292,12 +292,12 @@ export async function build(st, sources, imgs, o = {}) {
     const as = st.annots.filter(a => a.page === p.id && !(o.skipRedact && a.type === 'redact')), under = as.filter(a => a.content && a.under), top = as.filter(a => !(a.content && a.under)); let run = [];
     if (under.length) { const r = await paint(env, under.flatMap(shapes)); stampPage(pdf, pg, r.ops, r.res, true); }
     const flush = async () => { if (run.length) { const r = await paint(env, run); stampPage(pdf, pg, r.ops, r.res); run = []; } };
-    for (const a of top) if (a.content || (o.flatten && !['field', 'link'].includes(a.type))) run.push(...shapes(a)); await flush();
-    const kept = pg.node.lookupMaybe(N(KEPT), PDFArray), old = a => { if (!kept || !a.was || a.was[1] !== print(a)) return false; const l = kept.lookup(a.was[0]); if (!(l instanceof PDFArray)) return false; for (const r of l.asArray()) if (r instanceof PDFRef && pdf.context.lookup(r)) pg.node.addAnnot(r); return true; };
-    for (const a of top) { if (!o.flatten && old(a)) continue; if (a.type === 'field') addField(pdf, pg, a); else if (!a.content && (!o.flatten || a.type === 'link')) await writeAnnot(env, pg, a, imgs); }
+    const kept = pg.node.lookupMaybe(N(KEPT), PDFArray), old = a => { if (!kept || !a.was || a.was[1] !== print(a)) return false; const l = kept.lookup(a.was[0]); if (!(l instanceof PDFArray)) return false; if (o.flatten && !l.asArray().some(r => pdf.context.lookup(r)?.lookup?.(N('AP'))?.get?.(N('N')))) return false; for (const r of l.asArray()) if (r instanceof PDFRef && pdf.context.lookup(r)) pg.node.addAnnot(r); return true; };
+    for (const a of top) if (a.content || (o.flatten && !['field', 'link'].includes(a.type) && !old(a))) run.push(...shapes(a)); await flush();
+    for (const a of top) { if (!(o.flatten && !['field', 'link'].includes(a.type)) && old(a)) continue; if (a.type === 'field') addField(pdf, pg, a); else if (!a.content && (!o.flatten || a.type === 'link')) await writeAnnot(env, pg, a, imgs); }
     pg.node.delete(N(KEPT));
   }
-  if (o.flatten) try { if (pdf.catalog.AcroForm()) pdf.getForm().flatten(); } catch { }
+  if (o.flatten) fixMarks(pdf);
   writeToc(pdf, st, out); addMarks(pdf, st, out);
   const m = st.meta || {}; if (m.title !== undefined) pdf.setTitle(m.title); if (m.author !== undefined) pdf.setAuthor(m.author); if (m.subject !== undefined) pdf.setSubject(m.subject); if (m.keywords !== undefined) pdf.setKeywords([m.keywords]);
   if (o.clean) clean(pdf);
@@ -381,3 +381,21 @@ export function zip(files) { // plain stored zip: [{name, data}]
   const cs = cen.reduce((s, p) => s + p.byteLength, 0), z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, cs, true); z.setUint32(16, off, true); return new Blob([...parts, ...cen, z]);
 }
 export { PDFDocument };
+// Draws every annotation that is still loose into its page, stamps, notes and form fields of other apps included. Links stay, and hidden ones stay hidden.
+// Only changes what has a look to draw; a form field without one gets it first.
+export function fixMarks(pdf, only) {
+  const c = pdf.context, K = L.PDFName.of, nums = a => a instanceof L.PDFArray ? a.asArray().map(x => c.lookup(x)?.asNumber?.() ?? 0) : null; let fields = false;
+  try { if (pdf.catalog.AcroForm()) for (const f of pdf.getForm().getFields()) if (f.acroField.getWidgets().some(w => !w.dict.lookup(K('AP'))?.get?.(K('N')))) try { f.defaultUpdateAppearances ? f.defaultUpdateAppearances(pdf.getForm().getDefaultFont()) : 0; } catch { } } catch { }
+  for (const p of pdf.getPages()) {
+    let list; try { list = p.node.Annots(); } catch { } if (!(list instanceof L.PDFArray) || !list.size()) continue; const keep = [], ops = [];
+    for (const r of list.asArray()) try {
+      const a = c.lookup(r); if (!(a instanceof L.PDFDict)) continue; const sub = String(a.lookup(K('Subtype'))), F = a.lookup(K('F'))?.asNumber?.() ?? 0; if (only && sub !== only) { keep.push(r); continue; } if (sub === '/Popup') continue; if (F & 34) { keep.push(r); continue; }
+      const A = a.lookup(K('AP')), get = d => d instanceof L.PDFDict ? d.get(K('N')) : undefined; let n = get(A), s = c.lookup(n); if (s instanceof L.PDFDict) { n = s.get(a.lookup(K('AS')) || K('Off')); s = c.lookup(n); if (!s) { continue; } } if (!(s instanceof L.PDFStream)) { keep.push(r); continue; }
+      const R = nums(a.lookup(K('Rect'))), B = nums(s.dict.lookup(K('BBox'))), m = nums(s.dict.lookup(K('Matrix'))) || [1, 0, 0, 1, 0, 0]; if (R?.length !== 4 || B?.length !== 4) { keep.push(r); continue; }
+      const q = [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => [B[i] * m[0] + B[j] * m[2] + m[4], B[i] * m[1] + B[j] * m[3] + m[5]]), lo = k => Math.min(...q.map(z => z[k])), hi = k => Math.max(...q.map(z => z[k])), w = hi(0) - lo(0), h = hi(1) - lo(1), x = Math.min(R[0], R[2]), y = Math.min(R[1], R[3]), sx = w ? Math.abs(R[2] - R[0]) / w : 1, sy = h ? Math.abs(R[3] - R[1]) / h : 1; if (![sx, sy].every(Number.isFinite)) { keep.push(r); continue; }
+      s.dict.set(K('Type'), K('XObject')); s.dict.set(K('Subtype'), K('Form')); if (!(n instanceof L.PDFRef)) n = c.register(s); ops.push([p.node.newXObject('Mark', n), [sx, 0, 0, sy, x - lo(0) * sx, y - lo(1) * sy].map(z => +z.toFixed(5)).join(' '), sub === '/Highlight']); if (sub === '/Widget') fields = true;
+    } catch { keep.push(r); }
+    if (!ops.length) continue; const g = ops.some(o => o[2]) ? p.node.newExtGState('MarkMul', c.obj({ Type: 'ExtGState', BM: 'Multiply' })) : null, put = t => c.register(c.flateStream(t)); p.node.wrapContentStreams(put('q\n'), put('\nQ\n')); p.node.addContentStream(put(ops.map(([n, cm, mu]) => `q ${cm} cm ${mu ? g + ' gs ' : ''}${n} Do Q\n`).join(''))); if (keep.length) p.node.set(K('Annots'), c.obj(keep)); else p.node.delete(K('Annots'));
+  }
+  if (fields && !pdf.getPages().some(p => p.node.Annots()?.asArray().some(r => String(c.lookup(r)?.get?.(K('Subtype'))) === '/Widget'))) pdf.catalog.delete(K('AcroForm'));
+}
