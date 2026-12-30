@@ -24,7 +24,7 @@ export async function pdfOpen(bytes, password) { const t = pdfjs.getDocument({ d
 const PHOTOS = 25e4, DUO = (navigator.hardwareConcurrency || 1) > 3; let worker2 = null;
 export const heavy = d => !!d && (d.slow ||= Object.values(d.src).some(s => s.pages.length && s.bytes.length / s.pages.length > PHOTOS));
 function twin(s) {
-  if (!DUO || s.tw || !s.pdf || s.pages.length < 2 || s.bytes.length > 15e7) return; const t = s.tw = { pages: [], pdf: null }, end = s.pdf.destroy, main = s.pdf; main.destroy = function () { s.tw = null; t.pdf?.destroy().catch(() => { }); return end.call(main); };
+  if (!DUO || s.tw || !s.pdf || s.pages.length < 2 || s.bytes.length > (small ? 6e7 : 15e7)) return; const t = s.tw = { pages: [], pdf: null }, end = s.pdf.destroy, main = s.pdf; main.destroy = function () { s.tw = null; t.pdf?.destroy().catch(() => { }); return end.call(main); };
   (async () => { try { const k = pdfjs.getDocument({ data: s.bytes.slice(), worker: worker2 ||= reader(), ...opts }), f = await k.promise; f.destroy ||= () => k.destroy(); if (s.tw !== t || f.numPages !== s.pages.length) { f.destroy().catch(() => { }); return; } t.pdf = f; pump(); } catch (e) { console.warn('no second reader', e); } })();
 }
 // Which of the two reads this page. A page stays with the one that has read it, because its photos are then ready there.

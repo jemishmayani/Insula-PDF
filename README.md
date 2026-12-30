@@ -38,6 +38,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - **Comes back after a crash:** the same file, the same page and your marks, with a problem report you can read and copy
 - **Photos to PDF:** put pages in order, turn and crop them, and choose the paper size, margins and quality
 - **Share, print or save a copy** with your marks, without them, or with the marks fixed onto the page; all pages, some of them, or only the annotated ones
+- **Print with page setup**: paper size, orientation, margins, up to 16 pages per sheet or a booklet, a tick on every page, and Save as PDF
 - **Many files at once:** convert, merge, compress, watermark, number, turn, protect, unlock, clean or read scans in one go
 
 | Home | Dark mode |
