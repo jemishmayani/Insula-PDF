@@ -12,7 +12,9 @@ wait tools 60 || end "the tools panel did not open"; adb shell screenrecord --ti
 tap print; wait open 40 || end "the print screen did not open"; tap choose; wait keys 30 || end "the lower part did not ride on the keyboard"; adb exec-out screencap -p > $O/smooth-$N-keys.png
 K=$L; adb shell input text 1-2; wait typed 25 || end "the page range was not taken"; L=$K; tap next; wait next 25 || end "the arrow did not work while the keyboard was open"; adb exec-out screencap -p > $O/smooth-$N-next.png
 case "$L" in *lift=0px*) ;; *) end "the lower part did not come down: $L";; esac
-tap go; wait handed 40 || end "the print screen stayed"; case "$L" in *alone*|*focus=true*) end "the app's print screen went before the phone's was there: $L";; esac
-wait seen 5; S=$L; sleep 4; adb exec-out screencap -p > $O/smooth-$N-system.png; adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > $O/smooth-$N-back.png
+tap go; TOP=; for i in $(seq 60); do H=$(say handed); TOP=$(adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -1 | grep -oE "com\.[^ ]+"); case "$TOP" in *printspooler*) break;; esac; [ -z "$H" ] || end "the app's print screen went before the phone's was there: $H"; sleep .5; done
+case "$TOP" in *printspooler*) ;; *) end "the phone's print screen did not open: $TOP";; esac
+wait handed 8 || echo "the app keeps running under the phone's print screen"; sleep 6; adb exec-out screencap -p > $O/smooth-$N-system.png; adb shell input keyevent 4; sleep 1; wait handed 15 || end "the print screen stayed after going back"; sleep 2; adb exec-out screencap -p > $O/smooth-$N-back.png
+case "$L" in *alone*) end "the app's print screen did not notice the phone's: $L";; esac; wait seen 5; S=$L
 R=$(echo "$S" | sed 's/^SMOOTH seen //' | /usr/bin/python3 -c "
 import json,sys; s=json.loads(sys.stdin.read().replace(chr(39),chr(34))); bad=[k for k,v in dict(blank=s['blank']>0,shine=s['shine']>0,size=s['low']<s['high']*.85,narrow=s['narrow']<.98,lift=s['lifts']<3).items() if v]; print(' '.join(bad) or 'fine')"); [ "$R" = fine ] && end "smooth: $S" ok; end "not smooth ($R): $S"
