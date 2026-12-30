@@ -1,11 +1,10 @@
 #!/bin/bash
-# Opens the guide, taps Print as a person would and looks at what the phone shows. Use: print.sh NAME
-N=${1:-now}; O=tests/out; mkdir -p $O; P=com.insula.pdf; A=$P/.MainActivity; W=$(adb shell wm size | grep -oE '[0-9]+x' | tail -1); W=${W%x}
-pic() { adb exec-out screencap -p > $O/print-$N-$1.png; }
-dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n'; }
-tap() { set -- $(dump | grep -E "(text|content-desc|resource-id)=\"$1\"" | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   '); [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)) || echo "PRINT $N nothing to tap"; }
-adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $A --ez guide true >/dev/null; sleep 20
-tap "tgTools"; sleep 3; pic tools; tap "Print"; sleep 4; pic sheet; tap "Print"; sleep 12; pic system
-F=$(adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity" | head -2 | tr -s ' ' | tr '\n' ' '); echo "PRINT $N on top: $F" | tee $O/print-$N.txt
-adb shell dumpsys print | head -40 >> $O/print-$N.txt; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40 >> $O/print-$N.txt; adb logcat -d | grep -iE "AndroidRuntime|print|insula|chromium" | tail -80 >> $O/print-$N.txt
-adb shell input keyevent 4; sleep 2; adb shell am force-stop $P
+# Prints the guide: the app's preview, then the phone's own print screen, which must show the pages. Use: print.sh NAME [soft] [old]
+N=${1:-now}; O=tests/out; mkdir -p $O; P=com.insula.pdf; X=""; [ "$3" = old ] && X="--ez old true"; T=$O/print-$N$3.txt
+pic() { adb exec-out screencap -p > $O/print-$N$3-$1.png; }; say() { adb logcat -d | grep -oE "PRINT $1[^\"]*" | tail -1; }; wait() { for i in $(seq $2); do L=$(say "$1"); [ -n "$L" ] && return 0; sleep 1; done; return 1; }
+adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez print true $X > /dev/null
+wait preview 60; echo "$L" | tee $T; sleep 1; adb exec-out screencap -p > $O/print-$N$3-preview.png; wait handed 30; echo "$L" | tee -a $T; sleep 14; adb exec-out screencap -p > $O/print-$N$3-system.png
+TOP=$(adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -1 | grep -oE "com\.[^ ]+"); echo "on top: $TOP" | tee -a $T
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -oE '(text|content-desc)="[^"]+"' | cut -c1-120 | head -30 | tee -a $T
+adb logcat -d | grep -iE "AndroidRuntime|print|chromium" | grep -vE "uiautomator|RuntimeInit|boot image|profiling" | tail -60 | cut -c1-300 >> $T; adb shell am force-stop com.android.printspooler; adb shell am force-stop $P
+case "$TOP" in *printspooler*) echo "PRINT $N ok";; *) [ "$2" = soft ] && { echo "::warning::android $N: the print screen did not open"; exit 0; }; echo "::error::android $N: the print screen did not open ($L, $TOP)"; exit 1;; esac
