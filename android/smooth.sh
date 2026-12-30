@@ -12,7 +12,7 @@ wait tools 60 || end "the tools panel did not open"; adb shell screenrecord --ti
 tap print; wait open 40 || end "the print screen did not open"; tap choose; wait keys 30 || end "the lower part did not ride on the keyboard"; adb exec-out screencap -p > $O/smooth-$N-keys.png
 K=$L; adb shell input text 1-2; wait typed 25 || end "the page range was not taken"; L=$K; tap next; wait next 25 || end "the arrow did not work while the keyboard was open"; adb exec-out screencap -p > $O/smooth-$N-next.png
 case "$L" in *lift=0px*) ;; *) end "the lower part did not come down: $L";; esac
-tap go; wait handed 40 || end "the print screen stayed"; case "$L" in *away=true*) ;; *) end "the app's print screen went before the phone's was there: $L";; esac
+tap go; wait handed 40 || end "the print screen stayed"; case "$L" in *alone*|*focus=true*) end "the app's print screen went before the phone's was there: $L";; esac
 wait seen 5; S=$L; sleep 4; adb exec-out screencap -p > $O/smooth-$N-system.png; adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > $O/smooth-$N-back.png
 R=$(echo "$S" | sed 's/^SMOOTH seen //' | /usr/bin/python3 -c "
 import json,sys; s=json.loads(sys.stdin.read().replace(chr(39),chr(34))); bad=[k for k,v in dict(blank=s['blank']>0,shine=s['shine']>0,size=s['low']<s['high']*.85,narrow=s['narrow']<.98,lift=s['lifts']<3).items() if v]; print(' '.join(bad) or 'fine')"); [ "$R" = fine ] && end "smooth: $S" ok; end "not smooth ($R): $S"

@@ -36,8 +36,9 @@ export async function write(path, b, size) { if (D) return D.write(path, b, size
 export async function share(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); A.share(id); } else if (I) await ask('share', { name, data: toB64(b) }); }
 export const canShare = !!(A || I), nativePrint = !!(A || I);
 export async function print(name, b) { if (A) { const id = String(++seq); A.begin(id, name); for (let i = 0; i < b.length; i += 393216) A.chunk(id, toB64(b.subarray(i, i + 393216))); return new Promise(r => { waits[id] = r; A.print(id); }); } return await ask('print', { name, data: toB64(b) }); /* iOS answers when its print sheet has gone: false when nothing was printed */ }
-// Android opens its print screen a moment after it is asked. True once that screen covers the app, false if it never does.
-export const covered = () => !A ? Promise.resolve(false) : new Promise(r => { const f = () => { if (document.hidden) end(true); }, t = setTimeout(() => end(false), 5000), end = v => { clearTimeout(t); document.removeEventListener('visibilitychange', f); r(v); }; document.addEventListener('visibilitychange', f); f(); });
+// Android opens its print screen a moment after it is asked. Answers once that screen covers the app: 'away' when the app is out of sight, or 'under' a little after another window took over (some print screens leave the app running underneath). '' if none came.
+let onAway = null; window.insulaAway = () => onAway?.();
+export const covered = () => !A ? Promise.resolve('') : new Promise(r => { let t = 0; const end = v => { clearTimeout(t); onAway = null; document.removeEventListener('visibilitychange', f); r(v); }, f = () => { if (document.hidden) end('away'); }; onAway = () => { clearTimeout(t); t = setTimeout(end, 650, 'under'); }; t = setTimeout(end, 15000, ''); document.addEventListener('visibilitychange', f); f(); });
 export const link = u => { if (!/^(https?|mailto|tel):/i.test(u)) return; if (D) D.link(u); else if (A) A.link(u); else if (I) ask('link', { url: u }); else window.open(u, '_blank', 'noopener'); };
 export const speech = {
   ok: !!(A || window.speechSynthesis),
