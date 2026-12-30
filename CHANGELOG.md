@@ -2,7 +2,7 @@
 
 ## 1.9.0
 
-Files full of photos open and scroll much faster. Print has page setup, a tick on every page, and Save as PDF. See [the release notes](docs/RELEASE_NOTES.md).
+Files full of photos open and scroll much faster. To Word, To text and Tables work again. Print has page setup, a tick on every page, and Save as PDF. See [the release notes](docs/RELEASE_NOTES.md).
 
 ## 1.8.3
 

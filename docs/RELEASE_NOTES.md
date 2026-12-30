@@ -5,6 +5,10 @@
 - Pages you have just seen keep their picture, so scrolling back shows them at once
 - A heavy file that you open again from Recent starts with something to see instead of a white page
 
+**Conversions work again**
+
+- To Word, To text and Tables stopped with "bytes.slice is not a function" for every file. They work again, and each new version is now tested on them
+
 **More choices in Print**
 
 - Every page in the preview has a tick. Take it away and the page is not printed. The grid button shows all pages at a glance
