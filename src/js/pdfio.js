@@ -399,3 +399,23 @@ export function fixMarks(pdf, only) {
   }
   if (fields && !pdf.getPages().some(p => p.node.Annots()?.asArray().some(r => String(c.lookup(r)?.get?.(K('Subtype'))) === '/Widget'))) pdf.catalog.delete(K('AcroForm'));
 }
+// Page setup: puts pages on sheets as the plan (setup.js) says.
+export async function onSheets(bytes, sheets, o = {}) {
+  const src = await loadLib(bytes), pdf = await PDFDocument.create(), all = src.getPages(), use = [...new Set(sheets.flatMap(s => s.cells.map(c => c.i)))].filter(i => all[i]?.node.Contents()), num = v => v instanceof PDFNumber ? v.asNumber() : 0;
+  const box = i => { const p = all[i], m = p.getMediaBox(), c = p.getCropBox(), x0 = Math.max(m.x, c.x), y0 = Math.max(m.y, c.y), x1 = Math.min(m.x + m.width, c.x + c.width), y1 = Math.min(m.y + m.height, c.y + c.height); return x1 - x0 > 1 && y1 - y0 > 1 ? [x0, y0, x1, y1] : [m.x, m.y, m.x + m.width, m.y + m.height]; }, B = new Map(use.map(i => [i, box(i)]));
+  const form = new Map(); { const l = await pdf.embedPages(use.map(i => all[i]), use.map(i => { const [left, bottom, right, top] = B.get(i); return { left, bottom, right, top }; }), use.map(() => [1, 0, 0, 1, 0, 0])); use.forEach((i, k) => form.set(i, l[k])); }
+  const grey = o.grey && pdf.context.register(pdf.context.obj({ Type: 'ExtGState', BM: 'Saturation' })), op = (n, ...a) => L.PDFOperator.of(n, a.map(v => typeof v === 'number' ? PDFNumber.of(+v.toFixed(5)) : v));
+  for (const s of sheets) {
+    const pg = pdf.addPage([s.W, s.H]), out = []; out.push(op('q'), op('rg', 1, 1, 1), op('re', 0, 0, s.W, s.H), op('f'), op('Q')); for (const c of s.cells) {
+      const [bx, by, bw, bh] = c.box, f = form.get(c.i); if (f) {
+        const [x0, y0, x1, y1] = B.get(c.i), R = ((all[c.i].getRotation().angle % 360) + 360) % 360, side = R % 180, kx = c.w / (side ? y1 - y0 : x1 - x0), ky = c.h / (side ? x1 - x0 : y1 - y0), X = c.x, Y = s.H - c.y - c.h;
+        // from the page's own corners to where it stands on the sheet, turned the way it is shown
+        const M = R === 90 ? [0, -ky, kx, 0, X - y0 * kx, Y + x1 * ky] : R === 180 ? [-kx, 0, 0, -ky, X + x1 * kx, Y + y1 * ky] : R === 270 ? [0, ky, -kx, 0, X + y1 * kx, Y - x0 * ky] : [kx, 0, 0, ky, X - x0 * kx, Y - y0 * ky];
+        out.push(op('q'), op('re', bx, s.H - by - bh, bw, bh), op('W'), op('n'), op('cm', ...M), op('Do', pg.node.newXObject('Pg', f.ref)), op('Q'));
+      }
+      if (o.line) { const x = Math.max(c.x, bx), y = Math.max(c.y, by), w = Math.min(c.x + c.w, bx + bw) - x, h = Math.min(c.y + c.h, by + bh) - y; out.push(op('q'), op('G', .45), op('w', .6), op('re', x + .3, s.H - y - h + .3, w - .6, h - .6), op('S'), op('Q')); }
+    }
+    if (grey) out.push(op('q'), op('gs', pg.node.newExtGState('Gs', grey)), op('g', .5), op('re', 0, 0, s.W, s.H), op('f'), op('Q')); pg.pushOperators(...out);
+  }
+  if (o.title) pdf.setTitle(o.title); await pdf.flush(); return saveLib(pdf);
+}

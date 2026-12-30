@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+Files full of photos open and scroll much faster. Print has page setup, a tick on every page, and Save as PDF. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.8.3
 
-Printing opens, moves and closes without flashes or jumps. See [the release notes](docs/RELEASE_NOTES.md).
+Printing opens, moves and closes without flashes or jumps. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.8.3).
 
 ## 1.8.2
 
