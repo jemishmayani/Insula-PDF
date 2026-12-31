@@ -21,5 +21,5 @@ export async function sheet() {
   for (const [k, title, { a, n }] of heads) { if (k !== last) { rows.push({ h: 2, t: title }); last = k; } const [q, ...notes] = said(a); rows.push({ t: `${q || NAME[a.type] || 'Mark'}${r.by === 'page' ? '' : ` (p. ${n + 1})`}` }); for (const t of notes) if (t) rows.push({ t, sub: true }); }
   const text = rows.map(x => x.h ? `${x.h === 1 ? '' : '\n'}${'#'.repeat(x.h)} ${x.t}` : x.sub ? `    ${x.t}` : `- ${x.t}`).join('\n'), io = await import('./pdfio.js');
   if (r.as === 'pdf') { const b = await busy('Making your study sheet', () => io.fromText(text, `${name}, study sheet`)); if (innerWidth < 760) S.right = false; if (b) await newDoc(`${name} - study sheet.pdf`, b); return; }
-  const data = r.as === 'md' ? text : (await import('./text.js')).docx([rows.map(x => ({ text: x.h ? x.t : x.sub ? `\t${x.t}` : `•  ${x.t}`, size: x.h === 1 ? 20 : x.h === 2 ? 14 : 11, b: !!x.h }))], p => p.b), s = await host.save(`${name} - study sheet.${r.as}`, data); if (s) toast(`Saved ${s.name || 'the study sheet'}`);
+  const data = r.as === 'md' ? text : (await import('./tables.js')).docx([rows.map(x => ({ text: x.h ? x.t : x.sub ? `\t${x.t}` : `•  ${x.t}`, size: x.h === 1 ? 20 : x.h === 2 ? 14 : 11, b: !!x.h }))], p => p.b), s = await host.save(`${name} - study sheet.${r.as}`, data); if (s) toast(`Saved ${s.name || 'the study sheet'}`);
 }

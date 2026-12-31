@@ -1,10 +1,10 @@
 // One job for many files. Originals are never changed: results go to a folder on computers, or into one zip on phones.
 import { cfg, saveCfg, toast, makeDoc, pdfOpen } from './state.js';
-import { icon, newDoc, OFFICE, OFFX, imgInfo, pic, allLines, waterOn, headOn, ocrOn, build } from './app.js';
+import { icon, newDoc, OFFICE, OFFX, imgInfo, pic, pagesOf, asText, waterOn, headOn, ocrOn, build } from './app.js';
 import { BOOK, BOOKX } from './ebook.js';
 import { esc } from './core.js';
 import * as io from './pdfio.js';
-import * as X from './text.js';
+import { docx } from './tables.js';
 import * as host from './host.js';
 import { sortable, GRIP } from './native.js';
 const fld = (l, n, v = '', t = 'text', x = '') => `<label>${l}<input type="${t}" name="${n}" value="${esc(v)}" ${x}></label>`, sel = (l, n, o, v) => `<label>${l}<select name="${n}">${o.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -25,8 +25,8 @@ const JOBS = {
   open: ['Remove a password', () => fld('The password', 'pw', '', 'password', 'autocomplete="off"') + '<p>Works when all files have the same password.</p>', async (f, o, t) => { if (!PDF.test(f.name)) throw new Error('it is not a PDF'); let n = 0; const d = await makeDoc(f.name, f.data, null, async () => n++ ? null : o.pw); if (!d) throw new Error('that password does not open it'); d.dirty = true; const b = await build({ password: '' }, d); end(d); return [{ name: stem(f.name) + o.end + '.pdf', data: b }]; }],
   lock: ['Add a password', () => fld('Password', 'pw', '', 'password', 'autocomplete="new-password"') + fld('Type it again', 'pw2', '', 'password', 'autocomplete="new-password"') + '<p>There is no way to recover a forgotten password.</p>', async (f, o, t) => [{ name: stem(f.name) + o.end + '.pdf', data: await io.encrypt(await plain(f, t), { password: o.pw }) }]],
   clean: ['Remove hidden data', () => '', async (f, o, t) => [{ name: stem(f.name) + o.end + '.pdf', data: await io.cleanBytes(await plain(f, t)) }]],
-  word: ['PDF to Word', () => '', async (f, o, t) => { const l = await allLines(await plain(f, t)); if (!l.some(p => p.length)) throw new Error('it has no text. Run Recognise text first'); return [{ name: stem(f.name) + '.docx', data: X.docx(l.map(X.paragraphs)) }]; }],
-  text: ['PDF to text', () => '', async (f, o, t) => { const l = await allLines(await plain(f, t)); if (!l.some(p => p.length)) throw new Error('it has no text. Run Recognise text first'); return [{ name: stem(f.name) + '.txt', data: l.map(p => X.paragraphs(p).map(x => x.text).join('\n\n')).join('\n\n\f') }]; }],
+  word: ['PDF to Word', () => '', async (f, o, t) => { const l = await pagesOf(await plain(f, t), true, t); if (!l) throw new Error('it has no text. Run Recognise text first'); return [{ name: stem(f.name) + '.docx', data: docx(l) }]; }],
+  text: ['PDF to text', () => '', async (f, o, t) => { const l = await pagesOf(await plain(f, t), false, t); if (!l) throw new Error('it has no text. Run Recognise text first'); return [{ name: stem(f.name) + '.txt', data: asText(l) }]; }],
   img: ['PDF to pictures', () => seg('d', [['96', 'Screen'], ['150', 'Good'], ['300', 'Print']], '150'), async (f, o, t) => { const pdf = await pdfOpen(await plain(f, t)), l = []; for (let i = 1; i <= pdf.numPages; i++) { t(i, pdf.numPages); l.push({ name: `${stem(f.name)} - ${i}.jpg`, data: new Uint8Array(await (await pic(pdf, i, +o.d, 'image/jpeg', .9)).arrayBuffer()) }); } pdf.destroy(); return l; }]
 };
 const ABOUT = {

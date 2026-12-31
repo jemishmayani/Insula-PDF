@@ -9,6 +9,7 @@ function realEnd(){if(j.mc.pop()||0)realFlush(!0)}
 function realFlush(ok){const l=j.hold;if(!l)return;j.hold=null;let a=0;while(a<l.length&&!l[a].str.trim())w.items.push(l[a++]);const q=l.slice(a);if(!q.length)return;const f=q[0],e=q[q.length-1],m=f.transform,z=Math.hypot(m[0],m[1])||1,x=(e.transform[4]-m[4])*m[0]/z+(e.transform[5]-m[5])*m[1]/z,y=Math.abs((e.transform[4]-m[4])*m[1]/z-(e.transform[5]-m[5])*m[0]/z);
 if(!ok||x<-f.height*.5||y>f.height*.6||q.some((i,k)=>i.hasEOL&&k<q.length-1)){w.items.push(...q);return}f.str=j.real;f.width=Math.max(f.width,x+e.width);f.hasEOL=e.hasEOL;w.items.push(f);j.width||=1;resetLastChars();saveLastChar(/\\s$/.test(j.real)?" ":"a")}
 function closePendingMarkedContentItems(`);
+  put('ascent:e.ascent,descent:e.descent,vertical:e.vertical}', 'ascent:e.ascent,descent:e.descent,vertical:e.vertical,name:String(e.name||""),bold:!(!e.bold&&!e.black),italic:!!e.italic}'); // exports keep bold and italic words
   // The pieces may carry any letter, a space or an accent too, so inside such a part each one counts with its real width.
   put('if(!c&&l.isWhitespace)', 'if(!c&&!j.hold&&l.isWhitespace)'); put('l.isZeroWidthDiacritic&&(h=0)', 'l.isZeroWidthDiacritic&&!j.hold&&(h=0)');
   put('case Or:flushTextContentItem();', 'case Or:flushTextContentItem();realStart(y[1]);'); put('case Rr:flushTextContentItem();', 'case Rr:flushTextContentItem();realStart();'); put('case Dr:flushTextContentItem();', 'case Dr:flushTextContentItem();realEnd();');
