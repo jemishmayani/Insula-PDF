@@ -18,7 +18,7 @@ export async function busy(label, fn) {
   const b = $('#busy'), p = b.querySelector('progress'); b.querySelector('b').textContent = label; p.removeAttribute('value'); b.hidden = false; await new Promise(r => setTimeout(r, 30));
   try { return await fn((k, n, m) => { p.max = n; p.value = k; if (m) b.querySelector('b').textContent = m; }); } catch (e) { console.error(e); toast(`That didn't work: ${e.message || e}`); return undefined; } finally { b.hidden = true; }
 }
-const opts = { cMapUrl: new URL('../lib/cmaps/', import.meta.url).href, cMapPacked: true, standardFontDataUrl: new URL('../lib/fonts14/', import.meta.url).href, wasmUrl: new URL('../lib/wasm/', import.meta.url).href, iccUrl: new URL('../lib/iccs/', import.meta.url).href };
+const opts = { fontExtraProperties: true /* gives the names of the fonts, so that changed text keeps its own */, cMapUrl: new URL('../lib/cmaps/', import.meta.url).href, cMapPacked: true, standardFontDataUrl: new URL('../lib/fonts14/', import.meta.url).href, wasmUrl: new URL('../lib/wasm/', import.meta.url).href, iccUrl: new URL('../lib/iccs/', import.meta.url).href };
 export async function pdfOpen(bytes, password) { const t = pdfjs.getDocument({ data: bytes.slice(), password, worker, ...opts }), d = await t.promise; d.destroy ||= () => t.destroy(); return d; }
 // A file full of photos is slow to read, so a second reader works beside the first one, and two pages are read at the same time.
 const PHOTOS = 25e4, DUO = (navigator.hardwareConcurrency || 1) > 3; let worker2 = null;

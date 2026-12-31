@@ -63,7 +63,7 @@ function fontInfo(res, name, cache) {
 }
 // Walks a content stream. Glyphs whose centre lies in one of `polys` are cut out; image number `img` is cut out.
 function walk(ctx, bytes, res, ctm, job, depth = 0) {
-  let g = { m: ctm, f: null, fs: 1, tc: 0, tw: 0, th: 1, tl: 0, ts: 0 }, tm = [1, 0, 0, 1, 0, 0], lm = tm; const stack = [], edits = [], xo = {};
+  let g = { m: ctm, f: null, fs: 1, tc: 0, tw: 0, th: 1, tl: 0, ts: 0 }, tm = [1, 0, 0, 1, 0, 0], lm = tm; const stack = [], edits = [], xo = {}, marks = []; // marks: the marked parts that are open, with the words written beside them
   const nl = (x, y) => { lm = mul([1, 0, 0, 1, x, y], lm); tm = lm; };
   const show = arr => {
     let hit = false; const out = [], f = g.f || { cid: false, w: () => .5 };
@@ -78,6 +78,7 @@ function walk(ctx, bytes, res, ctm, job, depth = 0) {
       }
       if (keep) out.push(`<${keep}>`);
     }
+    if (hit) for (const m of marks) if (m?.r) { edits.push(m); marks[marks.indexOf(m)] = null; } // or the words that were cut out could still be read there
     return hit ? `[${out.join(' ')}] TJ` : null;
   };
   const image = o => { const k = job.count++, q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(p => ap(g.m, ...p)); job.images?.push({ n: k, poly: q }); if (job.img === k) { edits.push({ s: o.s, e: o.e, r: '' }); job.removed++; } };
@@ -97,18 +98,20 @@ function walk(ctx, bytes, res, ctm, job, depth = 0) {
       case "'": { nl(0, -g.tl); const r = show([o.args[0]]); if (r) edits.push({ s: o.s, e: o.e, r: 'T* ' + r }); break; }
       case '"': { g.tw = v[0]; g.tc = v[1]; nl(0, -g.tl); const r = show([o.args[2]]); if (r) edits.push({ s: o.s, e: o.e, r: `${v[0]} Tw ${v[1]} Tc T* ${r}` }); break; }
       case 'BI': image(o); break;
+      case 'BMC': marks.push(null); break; case 'EMC': marks.pop(); break;
+      case 'BDC': { const a = o.args[1], d = a?.t === 'd' ? a.v : null, at = d ? d.findIndex((x, i) => i % 2 === 0 && x?.v === 'MCID') : -1, x = a?.t === 'n' ? res?.lookupMaybe(N('Properties'), PDFDict)?.lookupMaybe(N(a.v), PDFDict) : null, id = d ? at >= 0 ? d[at + 1]?.v : undefined : x?.lookup(N('MCID'))?.asNumber?.(), has = d ? d.some((k, i) => i % 2 === 0 && /^(ActualText|Alt|E)$/.test(k?.v)) : ['ActualText', 'Alt', 'E'].some(k => x?.get(N(k))); marks.push(has ? { s: o.s, e: o.e, r: `/${v[0] || 'Span'} ${Number.isInteger(id) ? `<</MCID ${id}>> BDC` : 'BMC'}` } : null); break; }
       case 'Do': {
         const x = res?.lookupMaybe(N('XObject'), PDFDict)?.lookup(N(v[0])); if (!(x instanceof PDFStream)) break;
         if (String(x.dict.lookup(N('Subtype'))) === '/Image') { image(o); break; }
         if (depth > 6) break;
         const M = x.dict.lookupMaybe(N('Matrix'), PDFArray), m = M ? M.asArray().map((_, i) => M.lookup(i).asNumber()) : [1, 0, 0, 1, 0, 0], before = job.removed;
         const r = walk(ctx, streamBytes(x), x.dict.lookupMaybe(N('Resources'), PDFDict) || res, mul(m, g.m), job, depth + 1);
-        if (job.removed > before) { const d = x.dict.clone(ctx); for (const k of ['Filter', 'DecodeParms', 'Length']) d.delete(N(k)); const s = ctx.flateStream(r.bytes); for (const [k, w] of d.entries()) if (!['/Length', '/Filter'].includes(String(k))) s.dict.set(k, w); if (r.res) s.dict.set(N('Resources'), r.res); const nm = 'Qx' + uid(); xo[nm] = ctx.register(s); edits.push({ s: o.s, e: o.e, r: `/${nm} Do` }); }
+        if (job.removed > before) { const d = x.dict.clone(ctx); for (const k of ['Filter', 'DecodeParms', 'Length']) d.delete(N(k)); const s = ctx.flateStream(r.bytes); for (const [k, w] of d.entries()) if (!['/Length', '/Filter'].includes(String(k))) s.dict.set(k, w); { const R = r.res || x.dict.lookupMaybe(N('Resources'), PDFDict), t = R && (tidyRes(ctx, R, r.bytes) || r.res); if (t) s.dict.set(N('Resources'), t); } const nm = 'Qx' + uid(); xo[nm] = ctx.register(s); edits.push({ s: o.s, e: o.e, r: `/${nm} Do` }); }
       }
     }
   }
   if (!edits.length) return { bytes };
-  const parts = []; let at = 0; for (const e of edits) { parts.push(bytes.subarray(at, e.s), enc(` ${e.r} `)); at = e.e; } parts.push(bytes.subarray(at));
+  edits.sort((a, b) => a.s - b.s); const parts = []; let at = 0; for (const e of edits) { parts.push(bytes.subarray(at, e.s), enc(` ${e.r} `)); at = e.e; } parts.push(bytes.subarray(at));
   const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let k = 0; for (const p of parts) { out.set(p, k); k += p.length; }
   let nres = null; if (Object.keys(xo).length) { nres = res.clone(ctx); const d = nres.lookupMaybe(N('XObject'), PDFDict).clone(ctx); for (const k in xo) d.set(N(k), xo[k]); nres.set(N('XObject'), d); }
   return { bytes: out, res: nres };
@@ -124,9 +127,50 @@ export async function cut(bytes, jobs) {
   const pdf = await loadLib(bytes); let removed = 0;
   for (const j of jobs) {
     const p = pdf.getPage(j.idx), job = { ...j, count: 0, removed: 0, fonts: new Map() }, r = walk(pdf.context, pageBytes(p), p.node.Resources(), [1, 0, 0, 1, 0, 0], job); if (!job.removed) continue;
-    removed += job.removed; p.node.set(N('Contents'), pdf.context.register(pdf.context.flateStream(r.bytes))); if (r.res) p.node.set(N('Resources'), r.res);
+    removed += job.removed; p.node.set(N('Contents'), pdf.context.register(pdf.context.flateStream(r.bytes))); { const R = r.res || p.node.Resources(), t = tidyRes(pdf.context, R, r.bytes) || r.res; if (t) p.node.set(N('Resources'), t); }
   }
   if (!removed) return { bytes, removed }; gc(pdf); return { bytes: await saveLib(pdf), removed };
+}
+// A page lists its pictures and drawings by name. What it no longer shows is taken off that list, or it would stay in the file.
+function tidyRes(ctx, R, bytes) {
+  const X = R?.lookupMaybe(N('XObject'), PDFDict); if (!X) return null; const used = new Set(), all = X.entries(); for (const o of ops(bytes)) if (o.op === 'Do') used.add(o.args[0]?.v); const mine = ([k]) => used.has(k.decodeText()); if (all.every(mine)) return null;
+  if (all.filter(mine).some(([k]) => { const x = X.lookup(k); return x instanceof PDFStream && String(x.dict.lookup(N('Subtype'))) === '/Form' && !x.dict.get(N('Resources')); })) return null; // an old kind of drawing that borrows from this list
+  const r = R.clone(ctx), x = X.clone(ctx); for (const e of all) if (!mine(e)) x.delete(e[0]); r.set(N('XObject'), x); return r;
+}
+// Gives a function that finds the place a link or a chapter leads to, as [page, ...], also when it is given by name.
+function whereTo(pdf) {
+  const c = pdf.context, root = pdf.catalog, dests = new Map(), named = root.lookupMaybe(N('Dests'), PDFDict), tree = (r, n) => { const d = c.lookup(r); if (!(d instanceof PDFDict) || n > 40) return; const a = d.lookupMaybe(N('Names'), PDFArray), k = d.lookupMaybe(N('Kids'), PDFArray); if (a) for (let i = 0; i + 1 < a.size(); i += 2) dests.set(a.lookup(i)?.decodeText?.(), a.get(i + 1)); if (k) for (const x of k.asArray()) tree(x, n + 1); };
+  const names = root.lookupMaybe(N('Names'), PDFDict)?.get(N('Dests')); if (names) tree(names, 0); const find = (d, n = 0) => { d = c.lookup(d); if (d instanceof PDFDict) d = d.lookup(N('D')); if (d instanceof PDFArray) return d.size() ? d : null; const k = d?.decodeText?.(), v = k !== undefined && (dests.get(k) || named?.get(N(k))); return v && n < 4 ? find(v, n + 1) : null; }; return d => find(d);
+}
+const goal = d => { const A = d.lookup(N('A')); return d.get(N('Dest')) || (A instanceof PDFDict && String(A.lookup(N('S'))) === '/GoTo' && A.get(N('D'))) || null; };
+// The contents list of a file as [{title, level, i: number of the page, url}].
+function tocFrom(pdf) {
+  const c = pdf.context, find = whereTo(pdf), at = new Map(pdf.getPages().map((p, i) => [p.ref.tag, i])), o = [], go = (up, level) => { let r = up.get(N('First')), n = 0; while (r && n++ < 20000 && level < 40) { const d = c.lookup(r); if (!(d instanceof PDFDict)) break; const t = goal(d), p = t && find(t)?.get(0), A = d.lookup(N('A')), url = A instanceof PDFDict && A.lookup(N('URI')); o.push({ title: d.lookup(N('Title'))?.decodeText?.() || '', level, i: p instanceof PDFRef ? at.get(p.tag) : p instanceof PDFNumber ? p.asNumber() : undefined, url: url?.decodeText?.() || '' }); go(d, level + 1); r = d.get(N('Next')); } };
+  try { const O = pdf.catalog.lookupMaybe(N('Outlines'), PDFDict); if (O) go(O, 0); } catch (e) { console.warn('contents', e); } return o;
+}
+// Copies pages from one file into another. Links between these pages lead to the copies, and nothing of the pages that stay behind comes along.
+async function copyIn(pdf, lib, idx) {
+  const src = lib.getPages(), at = new Map(src.map((p, i) => [p.ref.tag, i])), find = whereTo(lib), back = [], links = new Map(), take = (d, k) => { const v = d.get(N(k)); if (v) { d.delete(N(k)); back.push(() => d.set(N(k), v)); } };
+  for (const i of new Set(idx)) { const n = src[i].node, A = n.lookupMaybe(N('Annots'), PDFArray), l = []; links.set(i, l); take(n, 'B'); if (A) for (let k = 0; k < A.size(); k++) { const d = A.lookup(k); if (!(d instanceof PDFDict)) continue; take(d, 'P'); const t = String(d.lookup(N('Subtype'))) === '/Link' && goal(d); if (!t) continue; const w = find(t), p = w?.get(0); l.push([k, p instanceof PDFRef ? at.get(p.tag) : p instanceof PDFNumber ? p.asNumber() : -1, w ? w.asArray().slice(1).filter(x => !(x instanceof PDFRef)) : []]); take(d, 'Dest'); take(d, 'A'); } }
+  let out; try { out = await pdf.copyPages(lib, idx); } finally { back.forEach(f => f()); }
+  out.forEach((p, n) => { const A = p.node.lookupMaybe(N('Annots'), PDFArray); if (!A) return; for (let k = 0; k < A.size(); k++) { const d = A.lookup(k); if (d instanceof PDFDict) d.set(N('P'), p.ref); } for (const [k, t, rest] of links.get(idx[n])) { const m = idx.indexOf(t), to = m >= 0 ? out[m].ref : lib === pdf ? src[t]?.ref : null, d = A.lookup(k); if (to && d instanceof PDFDict) d.set(N('Dest'), pdf.context.obj([to, ...rest])); } }); return out;
+}
+// Pages that were taken out. Contents lists, links, form fields and the structure of the file still point at them, and would keep them inside. So they are taken out of all of these.
+function forgetPages(pdf, gone, keep) {
+  if (!gone.length) return; const c = pdf.context, dead = new Set(gone.map(p => p.ref.tag)), root = pdf.catalog, kill = new Set(), refs = a => a instanceof PDFArray ? a.asArray() : a ? [a] : [];
+  // form fields that stand only on those pages
+  for (const p of gone) for (const r of refs(p.node.lookupMaybe(N('Annots'), PDFArray))) if (r instanceof PDFRef) kill.add(r.tag); const prune = a => { for (let i = a.size() - 1; i >= 0; i--) { const r = a.get(i), d = a.lookup(i), k = d instanceof PDFDict && d.lookupMaybe(N('Kids'), PDFArray); if ((r instanceof PDFRef && kill.has(r.tag)) || (k && k.size() && !prune(k))) a.remove(i); } return a.size(); };
+  const form = root.lookupMaybe(N('AcroForm'), PDFDict), F = form?.lookupMaybe(N('Fields'), PDFArray); if (F && !prune(F)) root.delete(N('AcroForm')); else if (form) form.delete(N('CO'));
+  // the structure for screen readers: the parts that describe those pages
+  const st = root.lookupMaybe(N('StructTreeRoot'), PDFDict), seen = new Set(), walkS = (r, pg) => { const d = c.lookup(r); if (!(d instanceof PDFDict)) return !(d instanceof PDFNumber) || !pg || !dead.has(pg.tag); if (r instanceof PDFRef) { if (seen.has(r.tag)) return true; seen.add(r.tag); } const P = d.get(N('Pg')) || pg, K = d.lookup(N('K')), own = !d.get(N('S')); if (own || !K) return !(P instanceof PDFRef && dead.has(P.tag)); if (K instanceof PDFArray) { const n = K.size(); for (let i = n - 1; i >= 0; i--) if (!walkS(K.get(i), P)) K.remove(i); if (n && !K.size()) { if (r instanceof PDFRef) c.delete(r); return false; } return true; } if (walkS(d.get(N('K')), P)) return true; if (r instanceof PDFRef) c.delete(r); return false; };
+  if (st) try { const K = st.lookup(N('K')); if (K instanceof PDFArray) { for (let i = K.size() - 1; i >= 0; i--) if (!walkS(K.get(i))) K.remove(i); } else if (K && !walkS(st.get(N('K')))) st.delete(N('K')); } catch (e) { console.warn('structure', e); for (const k of ['StructTreeRoot', 'MarkInfo']) root.delete(N(k)); }
+  // the contents list: a chapter that is gone leaves, one that still has parts here points to the first of them
+  const find = whereTo(pdf), page0 = d => { const p = find(d)?.get(0); return p instanceof PDFRef ? p.tag : p ? '' : null; };
+  const lives = d => { const t = goal(d); return t ? page0(t) : undefined; }, list = (up, n) => { const o = []; let r = up.get(N('First')), guard = 0; while (r && guard++ < 20000) { const d = c.lookup(r); if (!(d instanceof PDFDict)) break; const next = d.get(N('Next')), kids = d.get(N('First')) && n < 40 ? list(d, n + 1) : [], pg = lives(d), lost = typeof pg === 'string' && pg && dead.has(pg); if (!lost || kids.length) { if (lost) { d.delete(N('A')); d.delete(N('Dest')); const k = kids[0].d; for (const x of ['Dest', 'A']) if (k.get(N(x))) d.set(N(x), k.get(N(x))); } o.push({ r, d, kids }); } r = next; } return o; };
+  const link = (up, R, l, top) => { for (const k of ['First', 'Last', 'Count']) up.delete(N(k)); l.forEach((x, i) => { x.d.set(N('Parent'), R); i ? x.d.set(N('Prev'), l[i - 1].r) : x.d.delete(N('Prev')); l[i + 1] ? x.d.set(N('Next'), l[i + 1].r) : x.d.delete(N('Next')); link(x.d, x.r, x.kids); }); if (l.length) { up.set(N('First'), l[0].r); up.set(N('Last'), l.at(-1).r); up.set(N('Count'), PDFNumber.of(top ? l.length : -l.length)); } };
+  if (keep !== 'toc') try { const O = root.lookupMaybe(N('Outlines'), PDFDict); if (O?.get(N('First'))) { const R = root.get(N('Outlines')), l = list(O, 0); if (!l.length) root.delete(N('Outlines')); else link(O, R instanceof PDFRef ? R : (() => { const n = c.register(O); root.set(N('Outlines'), n); return n; })(), l, true); } } catch (e) { console.warn('contents', e); root.delete(N('Outlines')); }
+  for (const k of ['Threads', 'OpenAction']) { const v = root.lookup(N(k)); if (k === 'Threads' ? v : v instanceof PDFArray && v.get(0) instanceof PDFRef && dead.has(v.get(0).tag)) root.delete(N(k)); }
+  for (const p of gone) c.delete(p.ref); // and what still points there finds nothing
 }
 // Drops every object the file no longer uses, so deleted content is not left hiding in it.
 export function gc(pdf) {
@@ -276,14 +320,14 @@ function setTree(pdf, pages) { const ctx = pdf.context, ref = pdf.catalog.get(N(
 export async function build(st, sources, imgs, o = {}) {
   const pdf = await loadLib(sources[st.primary]), env = new Env(pdf, imgs), orig = pdf.getPages();
   const straight = st.pages.length === orig.length && st.pages.every((p, i) => p.sid === st.primary && p.idx === i); let out;
-  if (st.form && Object.keys(st.form).length) fillForm(pdf, st.form);
+  if (st.form && Object.keys(st.form).length) await fillForm(pdf, st.form, env); if (o.flatten) await fieldLooks(pdf, env);
   if (straight) out = orig;
   else {
     const used = new Set(), libs = {}; out = [];
     for (const p of orig) for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) { const v = p.node.getInheritableAttribute(N(k)); if (v) p.node.set(N(k), v); }
     const want = {}; st.pages.forEach((p, i) => { if (p.sid === st.primary && !used.has(p.idx)) { used.add(p.idx); out[i] = orig[p.idx]; } else (want[p.sid] ||= []).push(i); });
-    for (const sid in want) { let lib = pdf; if (sid !== st.primary) { lib = await loadLib(sources[sid]); try { if (lib.catalog.AcroForm()) fixMarks(lib, '/Widget'); } catch { } } const c = await pdf.copyPages(lib, want[sid].map(i => st.pages[i].idx)); want[sid].forEach((i, k) => out[i] = c[k]); }
-    setTree(pdf, out);
+    for (const sid in want) { let lib = pdf; if (sid !== st.primary) { lib = await loadLib(sources[sid]); try { if (lib.catalog.AcroForm()) fixMarks(lib, '/Widget'); } catch { } } const c = await copyIn(pdf, lib, want[sid].map(i => st.pages[i].idx)); want[sid].forEach((i, k) => out[i] = c[k]); }
+    setTree(pdf, out); forgetPages(pdf, orig.filter(p => !out.includes(p)), st.toc && 'toc');
   }
   env.pageRef = id => { const i = st.pages.findIndex(p => p.id === id); return i < 0 ? null : out[i].ref; };
   for (const [i, p] of st.pages.entries()) {
@@ -305,13 +349,26 @@ export async function build(st, sources, imgs, o = {}) {
   let bytes = await saveLib(pdf); if (o.password || o.ownerPassword) bytes = await encrypt(bytes, o); return bytes;
 }
 export async function encrypt(bytes, o) { const pdf = await loadLib(bytes), p = o.perms || {}; pdf.encrypt({ userPassword: o.password || '', ownerPassword: o.ownerPassword || o.password || uid() + uid(), permissions: { printing: p.print === false ? false : 'highResolution', modifying: p.modify !== false, copying: p.copy !== false, annotating: p.annotate !== false, fillingForms: p.annotate !== false, contentAccessibility: true, documentAssembly: p.modify !== false } }); return saveLib(pdf); }
-function clean(pdf) { for (const k of ['Metadata', 'PieceInfo', 'OpenAction', 'AA']) pdf.catalog.delete(N(k)); const nm = pdf.catalog.lookupMaybe(N('Names'), PDFDict); nm?.delete(N('JavaScript')); nm?.delete(N('EmbeddedFiles')); const inf = pdf.context.trailerInfo.Info && pdf.context.lookup(pdf.context.trailerInfo.Info); if (inf instanceof PDFDict) for (const [k] of [...inf.entries()]) inf.delete(k); for (const p of pdf.getPages()) for (const k of ['Metadata', 'PieceInfo', 'Thumb', 'AA']) p.node.delete(N(k)); }
+function clean(pdf) { for (const k of ['Metadata', 'PieceInfo', 'OpenAction', 'AA', 'AF', 'Collection']) pdf.catalog.delete(N(k)); const nm = pdf.catalog.lookupMaybe(N('Names'), PDFDict); nm?.delete(N('JavaScript')); nm?.delete(N('EmbeddedFiles')); const inf = pdf.context.trailerInfo.Info && pdf.context.lookup(pdf.context.trailerInfo.Info); if (inf instanceof PDFDict) for (const [k] of [...inf.entries()]) inf.delete(k); for (const p of pdf.getPages()) { for (const k of ['Metadata', 'PieceInfo', 'Thumb', 'AA', 'AF']) p.node.delete(N(k)); const A = p.node.lookupMaybe(N('Annots'), PDFArray); if (A) for (let i = A.size() - 1; i >= 0; i--) { const d = A.lookup(i); if (d instanceof PDFDict) { d.delete(N('AF')); if (String(d.lookup(N('Subtype'))) === '/FileAttachment') A.remove(i); } } } for (const [, o] of pdf.context.enumerateIndirectObjects()) { const d = o instanceof PDFDict ? o : o instanceof PDFStream ? o.dict : null; for (const k of ['AF', 'Metadata', 'PieceInfo']) d?.delete(N(k)); } }
 export async function cleanBytes(bytes) { const pdf = await loadLib(bytes); clean(pdf); gc(pdf); return saveLib(pdf); }
-function fillForm(pdf, vals) {
-  const form = pdf.getForm(); for (const [k, v] of Object.entries(vals)) try {
-    const f = form.getField(k); if (f instanceof L.PDFTextField) { if (isWin(String(v).replace(/\n/g, ''))) f.setText(v || undefined); else { f.acroField.setValue(uni(v)); form.acroForm.dict.set(N('NeedAppearances'), pdf.context.obj(true)); } } else if (f instanceof L.PDFCheckBox) v ? f.check() : f.uncheck(); else if (f instanceof L.PDFRadioGroup) { if (v) f.select(v); else f.clear(); } else if (f instanceof L.PDFDropdown || f instanceof L.PDFOptionList) v ? f.select(v) : f.clear();
+async function fillForm(pdf, vals, env) {
+  const form = pdf.getForm(), win = v => isWin(String(v).replace(/[\r\n\t]/g, '')), own = new Set(); for (const [k, v] of Object.entries(vals)) try {
+    const f = form.getField(k); if (f instanceof L.PDFTextField) { if (win(v)) f.setText(v || undefined); else { f.acroField.setValue(uni(v)); own.add(k); } } else if (f instanceof L.PDFCheckBox) v ? f.check() : f.uncheck(); else if (f instanceof L.PDFRadioGroup) { if (v) f.select(v); else f.clear(); } else if (f instanceof L.PDFDropdown || f instanceof L.PDFOptionList) { if (v && !win(v)) { f.acroField.setValues([uni(v)]); own.add(k); } else v ? f.select(v) : f.clear(); }
   } catch (e) { console.warn('field', k, e); }
-  try { form.updateFieldAppearances(); } catch { }
+  await fieldLooks(pdf, env, own); const font = form.getDefaultFont(); for (const f of form.getFields()) try { if (!own.has(f.getName()) && f.needsAppearancesUpdate()) f.defaultUpdateAppearances(font); } catch { }
+}
+// Answers in Hindi, Gujarati and other scripts: the form's own font does not have these letters, so what the field looks like is drawn here. own: the fields that were just changed; without it, those that have no look yet.
+async function fieldLooks(pdf, env, own) {
+  const { wrap } = await import('./core.js'), c = pdf.context; let all; try { if (!pdf.catalog.lookupMaybe(N('AcroForm'), PDFDict)) return; all = pdf.getForm().getFields(); } catch { return; }
+  for (const f of all) try {
+    const area = f instanceof L.PDFTextField; if (!area && !(f instanceof L.PDFDropdown)) continue; if (own && !own.has(f.getName())) continue; const v = area ? txt(f.acroField.getValue?.()) : (f.getSelected?.() || [])[0] || '', multi = area && f.isMultiline(); if (!v || isWin(v.replace(/[\r\n\t]/g, ''))) continue;
+    for (const w of f.acroField.getWidgets()) {
+      if (!own && w.dict.lookup(N('AP'))?.get?.(N('N'))) continue; const R = w.getRectangle(), mk = w.dict.lookupMaybe(N('MK'), PDFDict), turn = ((mk?.lookup(N('R'))?.asNumber?.() || 0) % 360 + 360) % 360, W = turn % 180 ? R.height : R.width, H = turn % 180 ? R.width : R.height, da = txt(w.dict.lookup(N('DA'))) || f.acroField.getDefaultAppearance?.() || '', z = +(/([\d.]+)\s+Tf/.exec(da)?.[1] || 0), rg = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg/.exec(da), g1 = /([\d.]+)\s+g\b/.exec(da), color = rg ? hex(rg.slice(1).map(Number)) : g1 ? hex([+g1[1], +g1[1], +g1[1]]) : '#000000', bw = w.dict.lookupMaybe(N('BS'), PDFDict)?.lookup(N('W'))?.asNumber?.() ?? 1, bg = mk && colour(nums(mk, 'BG')), bc = mk && colour(nums(mk, 'BC')), q = f.acroField.dict.lookup(N('Q'))?.asNumber?.() || 0, pad = bw + 2;
+      let size = z || Math.min(12, H * (multi ? 1 : .62)); const st = n => ({ text: v.replace(/\r\n?/g, '\n'), font: 'sans', size: n, pad: 0, w: W - 2 * pad }), lines = () => multi ? wrap(st(size)) : [v.replace(/[\r\n]+/g, ' ')]; let l = lines(); if (!z || !multi) for (let n = 0; n < 40 && size > 4 && (multi ? l.length * size * 1.25 > H - 2 * pad : measure(l[0], st(size), size) > W - 2 * pad); n++) { size *= .95; l = lines(); }
+      const list = l.map((str, i) => { const wide = measure(str, st(size), size); return { k: 'text', str, rot: 0, x: q === 1 ? (W - wide) / 2 : q === 2 ? W - pad - wide : pad, y: multi ? H - pad - size * (1 + i * 1.25) : (H - size) / 2 + size * .24, w: wide, size, font: 'sans', color }; }).filter(x => x.str), r = await paint(env, list), box = `${bg ? `q ${col(bg)} 0 0 ${n2(W)} ${n2(H)} re f Q\n` : ''}${bc && bw ? `q ${col(bc, 1)} ${n2(bw)} w ${n2(bw / 2)} ${n2(bw / 2)} ${n2(W - bw)} ${n2(H - bw)} re S Q\n` : ''}`;
+      const m = turn === 90 ? [0, 1, -1, 0, R.width, 0] : turn === 180 ? [-1, 0, 0, -1, R.width, R.height] : turn === 270 ? [0, -1, 1, 0, 0, R.height] : null; w.dict.set(N('AP'), c.obj({ N: c.register(c.flateStream(enc(`${box}/Tx BMC\nq 0 0 ${n2(W)} ${n2(H)} re W n\n${r.ops}Q\nEMC`), { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, W, H], ...(m ? { Matrix: m } : {}), Resources: r.res })) }));
+    }
+  } catch (e) { console.warn('look of a field', e); }
 }
 function addField(pdf, page, a) {
   const form = pdf.getForm(); let name = a.name || 'Field', n = 2; while (form.getFields().some(f => f.getName() === name)) name = `${a.name} ${n++}`;
@@ -321,9 +378,11 @@ function addField(pdf, page, a) {
   else if (a.ftype === 'drop') { const f = form.createDropdown(name); f.addOptions((a.options || 'Option 1,Option 2').split(',').map(s => s.trim()).filter(Boolean)); f.addToPage(page, box); }
   else { const f = form.createTextField(name); if (a.ftype === 'multi') f.enableMultiline(); f.addToPage(page, box); f.setFontSize(Math.min(11, box.height * .65)); }
 }
+// Entries whose page was taken out leave too. One that still has parts under it stays, and leads to the first of them.
+export function liveToc(l, has) { const o = []; for (let i = l.length - 1; i >= 0; i--) { const x = l[i]; if (x.page == null || x.url || has(x.page)) { o.unshift(x); continue; } if (o[0]?.level > x.level) o.unshift({ ...x, page: o[0].page }); } return o; }
 // A contents list changed in the app replaces the one in the file.
 function writeToc(pdf, st, out) {
-  if (!st.toc) return; const c = pdf.context; pdf.catalog.delete(N('Outlines')); const l = st.toc.map(x => ({ ...x, pg: out[st.pages.findIndex(p => p.id === x.page)] })); if (!l.length) return; const root = c.obj({ Type: 'Outlines' }), R = c.register(root), up = [{ d: root, r: R, level: -1, k: [] }];
+  if (!st.toc) return; const c = pdf.context; pdf.catalog.delete(N('Outlines')); const l = liveToc(st.toc, id => st.pages.some(p => p.id === id)).map(x => ({ ...x, pg: out[st.pages.findIndex(p => p.id === x.page)] })); if (!l.length) return; const root = c.obj({ Type: 'Outlines' }), R = c.register(root), up = [{ d: root, r: R, level: -1, k: [] }];
   for (const x of l) { while (up.at(-1).level >= x.level) up.pop(); const par = up.at(-1), d = c.obj({ Title: uni(x.title), Parent: par.r, ...(x.url ? { A: { Type: 'Action', S: 'URI', URI: PDFString.of(x.url) } } : x.pg ? { Dest: [x.pg.ref, 'Fit'] } : {}) }), r = c.register(d), prev = par.k.at(-1); if (prev) { d.set(N('Prev'), prev.r); prev.d.set(N('Next'), r); } else par.d.set(N('First'), r); par.d.set(N('Last'), r); par.k.push({ d, r }); par.d.set(N('Count'), PDFNumber.of(par.level < 0 ? par.k.length : -par.k.length)); up.push({ d, r, level: x.level, k: [] }); }
   pdf.catalog.set(N('Outlines'), R);
 }
@@ -356,17 +415,36 @@ export async function imagesPdf(list) { // [{url,w,h}]
 // Some web engines add an empty sheet after every page. Keeps the first of each group, so there are exactly n pages.
 // A sheet drawn taller than asked is trimmed from the bottom to h points.
 export async function firstSheets(b, n, h) { const s = await loadLib(b), t = s.getPageCount(); let k = t / n, cut = false; for (const p of s.getPages()) { const m = p.getMediaBox(); if (m.height > h + 9) { cut = true; for (const f of ['setMediaBox', 'setCropBox']) p[f](m.x, m.y + m.height - h, m.width, h); } } if (t < n || k % 1) k = 1; if (k === 1) return cut ? saveLib(s) : b; const p = await PDFDocument.create(); for (const c of await p.copyPages(s, [...Array(n).keys()].map(i => i * k))) p.addPage(c); return saveLib(p); }
-export async function keepPages(b, l) { const s = await loadLib(b), k = new Set(l); for (let i = s.getPageCount() - 1; i >= 0; i--) if (!k.has(i)) s.removePage(i); gc(s); return saveLib(s); }
+export async function keepPages(b, l) { const s = await loadLib(b), k = new Set(l), gone = s.getPages().filter((_, i) => !k.has(i)); for (let i = s.getPageCount() - 1; i >= 0; i--) if (!k.has(i)) s.removePage(i); forgetPages(s, gone); gc(s); return saveLib(s); }
 export async function dropLast(b) { const s = await loadLib(b); s.removePage(s.getPageCount() - 1); gc(s); return saveLib(s); }
-export async function mergeBytes(list) { const p = await PDFDocument.create(); for (const b of list) { const s = await loadLib(b); for (const c of await p.copyPages(s, s.getPageIndices())) p.addPage(c); } return saveLib(p); }
-// Re-encodes photos inside the file at a lower size; text stays as text.
+// Joins files. names: what they are called, for the contents list. Contents, links and forms of each file keep working.
+export async function mergeBytes(list, names = []) {
+  const p = await PDFDocument.create(), c = p.context, toc = [], tops = new Map(), used = new Set(); let had = false, form = null;
+  for (const [k, b] of list.entries()) {
+    const s = await loadLib(b), l = tocFrom(s), pages = await copyIn(p, s, s.getPageIndices()), n0 = p.getPageCount(); for (const q of pages) p.addPage(q); had ||= l.length > 0; toc.push({ title: names[k] || `File ${k + 1}`, level: 0, page: n0 }, ...l.map(x => ({ title: x.title, url: x.url, level: x.level + 1, page: x.i === undefined ? null : n0 + x.i })));
+    const F = s.catalog.lookupMaybe(N('AcroForm'), PDFDict); if (!F) continue; if (!form) { form = c.obj({ Fields: [] }); const y = L.PDFObjectCopier.for(s.context, c); for (const x of ['DR', 'DA']) { const v = F.get(N(x)); if (v) form.set(N(x), y.copy(v)); } }
+    const mine = new Map(); for (const q of pages) for (const r of q.node.lookupMaybe(N('Annots'), PDFArray)?.asArray() || []) { let d = c.lookup(r), t = r; if (!(d instanceof PDFDict) || String(d.lookup(N('Subtype'))) !== '/Widget') continue; for (let up, g = 0; (up = d.get(N('Parent'))) instanceof PDFRef && g < 30; g++) { t = up; d = c.lookup(up); } if (t instanceof PDFRef) mine.set(t.tag, [t, d]); }
+    for (const [tag, [r, d]] of mine) { const was = d.lookup(N('T'))?.decodeText?.() || 'Field'; let n = was, i = 2; while (used.has(n)) n = `${was} ${i++}`; used.add(n); if (n !== was) d.set(N('T'), uni(n)); tops.set(tag, r); } // two files may both have a field called Name
+  }
+  if (form && tops.size) { form.set(N('Fields'), c.obj([...tops.values()])); p.catalog.set(N('AcroForm'), c.register(form)); } if (had) writeToc(p, { toc, pages: p.getPages().map((_, i) => ({ id: i })) }, p.getPages()); return saveLib(p);
+}
+// A picture that is stored point by point (PNG-like, as many scanners and screenshots do), as a canvas. null: a kind that is better left alone.
+function flatPicture(o) {
+  const g = k => o.dict.lookup(N(k)), W = g('Width')?.asNumber?.(), H = g('Height')?.asNumber?.(), P = g('DecodeParms'), par = P instanceof PDFArray ? P.lookup(P.size() - 1) : P, pr = par instanceof PDFDict ? par.lookup(N('Predictor'))?.asNumber?.() || 1 : 1; if (!W || !H || W * H > 6e7 || g('BitsPerComponent')?.asNumber?.() !== 8) return null;
+  let cs = g('ColorSpace'), pal = null; const parts = x => { const n = x instanceof PDFArray ? String(x.lookup(0)) : String(x); return n === '/DeviceRGB' || n === '/CalRGB' ? 3 : n === '/DeviceGray' || n === '/CalGray' ? 1 : n === '/ICCBased' ? x.lookup(1)?.dict?.lookup(N('N'))?.asNumber?.() : 0; }; if (cs instanceof PDFArray && String(cs.lookup(0)) === '/Indexed') { if (parts(cs.lookup(1)) !== 3) return null; const t = cs.lookup(3); pal = t instanceof PDFStream ? streamBytes(t) : t?.asBytes?.(); if (!pal) return null; }
+  const n = pal ? 1 : parts(cs); if (n !== 1 && n !== 3) return null; const row = W * n; let d = decodePDFRawStream(o).decode();
+  if (pr > 9) { if (d.length < (row + 1) * H) return null; const u = new Uint8Array(row * H); for (let y = 0; y < H; y++) { const f = d[y * (row + 1)], a = y * (row + 1) + 1, b = y * row; for (let x = 0; x < row; x++) { const v = d[a + x], l = x >= n ? u[b + x - n] : 0, t = y ? u[b + x - row] : 0, c = x >= n && y ? u[b + x - row - n] : 0; let p = 0; if (f === 1) p = l; else if (f === 2) p = t; else if (f === 3) p = l + t >> 1; else if (f === 4) { const q = l + t - c, i = Math.abs(q - l), j = Math.abs(q - t), k = Math.abs(q - c); p = i <= j && i <= k ? l : j <= k ? t : c; } u[b + x] = v + p; } } d = u; }
+  else if (pr === 2) { d = d.slice(); for (let y = 0; y < H; y++) for (let x = n; x < row; x++) d[y * row + x] += d[y * row + x - n]; } else if (pr !== 1) return null; if (d.length < row * H) return null;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), I = x.createImageData(W, H), q = I.data; for (let i = 0, k = 0; i < W * H; i++, k += 4) { if (n === 3) { q[k] = d[i * 3]; q[k + 1] = d[i * 3 + 1]; q[k + 2] = d[i * 3 + 2]; } else if (pal) { const v = d[i] * 3; q[k] = pal[v]; q[k + 1] = pal[v + 1]; q[k + 2] = pal[v + 2]; } else q[k] = q[k + 1] = q[k + 2] = d[i]; q[k + 3] = 255; } x.putImageData(I, 0, 0); return c;
+}
+// Re-encodes photos and scans inside the file at a lower size; text stays as text.
 export async function compress(bytes, { max = 1400, q = .6 } = {}, tick) {
-  const pdf = await loadLib(bytes), ctx = pdf.context, todo = ctx.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && String(o.dict.lookup(N('Subtype'))) === '/Image' && /^\/DCTDecode$|^\[ \/DCTDecode \]$/.test(String(o.dict.lookup(N('Filter')))) && o.contents.length > 8000 && !/Indexed|CMYK|Separation|DeviceN/.test(String(o.dict.lookup(N('ColorSpace')))) && !o.dict.get(N('Decode'))); let k = 0;
-  for (const [ref, o] of todo) { tick?.(++k, todo.length); try {
-    const cs = o.dict.lookup(N('ColorSpace')); if (cs instanceof PDFArray && String(cs.lookup(0)) === '/ICCBased' && cs.lookup(1).dict.lookup(N('N')).asNumber() === 4) continue;
-    const bm = await createImageBitmap(new Blob([o.contents], { type: 'image/jpeg' })), s = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * s)); c.height = Math.max(1, Math.round(bm.height * s)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
-    const nb = dataBytes(c.toDataURL('image/jpeg', q)); if (nb.length > o.contents.length * .92) continue; const d = o.dict.clone(ctx); d.set(N('Width'), PDFNumber.of(c.width)); d.set(N('Height'), PDFNumber.of(c.height)); d.set(N('ColorSpace'), N('DeviceRGB')); d.set(N('BitsPerComponent'), PDFNumber.of(8)); d.set(N('Filter'), N('DCTDecode')); d.delete(N('DecodeParms')); ctx.assign(ref, PDFRawStream.of(d, nb));
-  } catch { } }
+  const pdf = await loadLib(bytes), ctx = pdf.context, kind = o => String(o.dict.lookup(N('Filter')) || '/FlateDecode').replace(/[[\]\s]/g, '').replace(/^\/ASCII(85|Hex)Decode(?=\/FlateDecode)/, ''), todo = ctx.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && String(o.dict.lookup(N('Subtype'))) === '/Image' && /^\/(DCTDecode|FlateDecode)$/.test(kind(o)) && o.contents.length > 8000 && !/CMYK|Separation|DeviceN/.test(String(o.dict.lookup(N('ColorSpace')))) && !o.dict.get(N('Decode')) && !(o.dict.lookup(N('Mask')) instanceof PDFArray) && String(o.dict.lookup(N('ImageMask'))) !== 'true'), veil = new Set(ctx.enumerateIndirectObjects().map(([, o]) => o instanceof PDFStream && o.dict.get(N('SMask'))).filter(r => r instanceof PDFRef).map(r => r.tag)); let k = 0;
+  for (const [ref, o] of todo) { tick?.(++k, todo.length); if (veil.has(ref.tag)) continue; /* the see-through layer of another picture */ try {
+    const cs = o.dict.lookup(N('ColorSpace')), jpg = kind(o) === '/DCTDecode'; if (cs instanceof PDFArray && String(cs.lookup(0)) === '/ICCBased' && cs.lookup(1).dict.lookup(N('N')).asNumber() === 4) continue; if (jpg && /Indexed/.test(String(cs))) continue;
+    const bm = jpg ? await createImageBitmap(new Blob([o.contents], { type: 'image/jpeg' })) : flatPicture(o); if (!bm) continue; const s = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * s)); c.height = Math.max(1, Math.round(bm.height * s)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, c.width, c.height); bm.close ? bm.close() : bm.width = 0;
+    const nb = dataBytes(c.toDataURL('image/jpeg', q)), wide = c.width, high = c.height; c.width = 0; if (nb.length > o.contents.length * .92) continue; const d = o.dict.clone(ctx); d.set(N('Width'), PDFNumber.of(wide)); d.set(N('Height'), PDFNumber.of(high)); d.set(N('ColorSpace'), N('DeviceRGB')); d.set(N('BitsPerComponent'), PDFNumber.of(8)); d.set(N('Filter'), N('DCTDecode')); d.delete(N('DecodeParms')); ctx.assign(ref, PDFRawStream.of(d, nb)); if (!jpg) await new Promise(r => setTimeout(r));
+  } catch (e) { console.warn('picture', e); } }
   gc(pdf); const out = await saveLib(pdf); return out.length < bytes.length ? out : bytes;
 }
 export async function fromText(text, title) {
