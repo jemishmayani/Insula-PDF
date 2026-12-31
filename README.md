@@ -55,7 +55,7 @@ The warnings appear because the app is not signed with a paid certificate. iPhon
 - USB signing tokens work on Windows only.
 - Changed text keeps its font if Insula has it, or a twin of the same width for Calibri and Cambria. Otherwise it is set in the closest one.
 - Redacted pages become pictures with searchable text for the words that remain.
-- Word export keeps the text and headings, not the full layout.
+- Word export keeps text, headings, tables and pictures, but not the exact place of everything on the page.
 - Books are laid out as pages when they open, so you can mark them up and save them as PDF. Changing the text size lays the book out again and removes the marks. Books with copy protection (DRM), and CBR and DjVu files, cannot be opened.
 - If Microsoft Office (on Windows) or LibreOffice is installed, Insula uses it to turn Office files into PDFs, with the exact layout. Otherwise it draws them itself: text, tables, pictures and most shapes come out well, but charts are left out and complex layouts can shift. Old .doc, .xls and .ppt files need one of those programs.
 - Scanning works through the scanner's own Windows (WIA), macOS or Linux (SANE) driver, or through AirScan (eSCL) on the network. A scanner that has only a TWAIN driver is not supported.

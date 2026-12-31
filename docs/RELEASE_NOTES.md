@@ -1,20 +1,26 @@
-**Faster heavy pages**
+**Hindi, Gujarati and other Indian text**
 
-- In files full of photos, such as invitations and scans, the page you are looking at is drawn first. Before, the pages around it could go first and leave yours white
-- Photos with a see-through layer are read about three times faster, and two pages are read at the same time on devices that can
-- Pages you have just seen keep their picture, so scrolling back shows them at once
-- A heavy file that you open again from Recent starts with something to see instead of a white page
+- Text from Word, LibreOffice and Chrome comes out as real words when you search, copy, listen, edit or export. Before, the letters were mixed up
+- Hindi and Gujarati answers in a form stay when you print it or fix it in place
 
-**Conversions work again**
+**Your pages stay private**
 
-- To Word, To text and Tables stopped with "bytes.slice is not a function" for every file. They work again, and each new version is now tested on them
+- A page that you take out of a file with contents no longer carries the other pages inside it. The same goes for deleted pages, split files and copies of some pages
+- A picture that you delete with Edit picture leaves the file, and Remove hidden data takes out every attachment
 
-**More choices in Print**
+**Better results**
 
-- Every page in the preview has a tick. Take it away and the page is not printed. The grid button shows all pages at a glance
-- Page setup: paper size, portrait or landscape, 1 to 16 pages per sheet or a booklet, and margins, also your own in millimetres
-- More options: size on the paper, page order, front or back sides only, a line around each page, and last sheet first
-- Colour or grey, now on phones too
-- Save as PDF keeps exactly what the preview shows as a new file. The open file stays as it is
+- Tables to CSV finds each table on a page with its own rows and columns, and leaves running text out
+- PDF to Word keeps tables, pictures, bold and italic words, headings and the page size
+- Compress works on scans that it used to skip, often from many megabytes to a few hundred KB
+- Changed and replaced words keep their font, bold and italic, and longer words stay inside the margin
+- Merge keeps the contents and links of each file, and forms can still be filled in
+- Split shows only what it needs and says what is missing. Page ranges may also run backwards, like 5-3
+
+**On phones**
+
+- A part of a page is shared as a picture, not as a PDF
+- Android: choose several photos in your gallery and share them to Insula to make one PDF
+- The buttons of a one-page scan stay on the screen
 
 The installers are not signed with a paid certificate, so Windows and macOS show a warning the first time. The readme explains how to open them. To update, install over the old version: your settings and recent files stay.

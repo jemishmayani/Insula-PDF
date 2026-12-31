@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+Hindi, Gujarati and other Indian text can be searched, copied and exported. Tables, Word files, forms, merging, splitting and Compress give better results, and a page taken out of a file no longer carries the rest along. See [the release notes](docs/RELEASE_NOTES.md).
+
 ## 1.9.0
 
-Files full of photos open and scroll much faster. To Word, To text and Tables work again. Print has page setup, a tick on every page, and Save as PDF. See [the release notes](docs/RELEASE_NOTES.md).
+Files full of photos open and scroll much faster. To Word, To text and Tables work again. Print has page setup, a tick on every page, and Save as PDF. See [the release notes](https://github.com/jemishmayani/Insula-PDF/releases/tag/v1.9.0).
 
 ## 1.8.3
 
