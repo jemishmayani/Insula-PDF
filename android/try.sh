@@ -4,6 +4,7 @@ mkdir -p tests/out; adb install -r dist/Insula-PDF-*-Android.apk || { echo "::er
 A=com.insula.pdf/.MainActivity; pic() { adb exec-out screencap -p > "tests/out/android-$1.png"; }
 adb logcat -c; adb shell am start -W -n $A; sleep 25; pic home
 bash android/sheet.sh now || exit 1
+bash android/share.sh || exit 1
 adb shell am force-stop com.insula.pdf; adb shell am start -W -n $A --ez guide true; sleep 25; pic pdf
 # The keyboard: open it for a search, close it, and make sure the page fills the screen again.
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}

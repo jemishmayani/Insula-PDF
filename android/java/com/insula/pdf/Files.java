@@ -18,7 +18,9 @@ public class Files extends ContentProvider {
     }
     @Override public boolean onCreate() { return true; }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException { return ParcelFileDescriptor.open(file(u), ParcelFileDescriptor.parseMode(mode)); }
-    @Override public String getType(Uri u) { String s = String.valueOf(u.getLastPathSegment()).toLowerCase(); return s.endsWith(".pdf") ? "application/pdf" : s.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream"; }
+    @Override public String getType(Uri u) { String s = String.valueOf(u.getLastPathSegment()).toLowerCase(); return kind(s); }
+    /** The type of a file from the end of its name, so that other apps know a picture from a PDF. */
+    static String kind(String n) { String x = n.substring(n.lastIndexOf('.') + 1).toLowerCase(), t = x.equals("pdf") ? "application/pdf" : android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(x); return t == null ? "application/octet-stream" : t; }
     @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {
         MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
         try { File f = file(u); c.addRow(new Object[]{f.getName(), f.length()}); } catch (FileNotFoundException e) { }

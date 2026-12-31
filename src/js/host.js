@@ -47,7 +47,7 @@ export const speech = {
   stop() { A ? A.hush() : window.speechSynthesis?.cancel(); }
 };
 export function onFiles(cb) { // files handed to the app by the operating system
-  D?.onOpen(cb); window.insulaOpen = async (name, url, path) => { const r = await fetch(url); cb([{ name, data: new Uint8Array(await r.arrayBuffer()), path: path || null }]); }; A?.ready(); if (I) ask('ready');
+  D?.onOpen(cb); window.insulaOpen = async (name, url, path) => { const o = []; for (const [n, u, p] of Array.isArray(name) ? name : [[name, url, path]]) try { o.push({ name: n, data: new Uint8Array(await (await fetch(u)).arrayBuffer()), path: p || null }); } catch (e) { console.error(e); } if (o.length) cb(o); }; A?.ready(); if (I) ask('ready');
 }
 export const onMenu = cb => { D?.onMenu(cb); window.insulaMenu = cb; };
 export const setDirty = v => { D?.dirty(v); A?.dirty(!!v); };

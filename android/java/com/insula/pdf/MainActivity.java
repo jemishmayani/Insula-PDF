@@ -12,7 +12,7 @@ import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
-import org.json.JSONObject;
+import org.json.*;
 import java.io.*;
 import java.util.*;
 
@@ -172,11 +172,19 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
     private void take(Intent i) {
         if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
-        Uri u = Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : i.getData();
-        if (u == null || !"content".equals(u.getScheme())) return;
-        waiting.add(u); if (ready) flush();
+        List<Uri> l = new ArrayList<>(); // several photos sent at once become one PDF
+        if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { List<Uri> m = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (m != null) l.addAll(m); } else l.add(Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : i.getData());
+        for (Uri u : l) if (u != null && "content".equals(u.getScheme())) waiting.add(u);
+        if (ready) flush();
     }
-    private void flush() { for (Uri u : waiting) js("insulaOpen(" + JSONObject.quote(name(u)) + "," + JSONObject.quote(hand(u)) + "," + JSONObject.quote(keep(u)) + ")"); waiting.clear(); }
+    private void flush() { if (waiting.isEmpty()) return; JSONArray l = new JSONArray(); for (Uri u : waiting) l.put(new JSONArray(Arrays.asList(name(u), hand(u), keep(u)))); waiting.clear(); js("insulaOpen(" + l + ")"); }
+    /** For the tests: sends the app two pictures at once, the way a gallery does. */
+    private void many() {
+        try {
+            ArrayList<Uri> l = new ArrayList<>(); for (int k = 1; k < 3; k++) { File f = new File(Files.dir(this), "photo-" + k + ".jpg"); FileOutputStream o = new FileOutputStream(f); android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(600, 800, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(k == 1 ? 0xffe0c080 : 0xff80c0e0); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, o); o.close(); l.add(Files.uri(f)); }
+            startActivity(new Intent(Intent.ACTION_SEND_MULTIPLE).setClass(this, MainActivity.class).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, l)); js("insulaManyTest()");
+        } catch (Exception e) { android.util.Log.e("insula", "many", e); }
+    }
     private String name(Uri u) {
         String n = null, t = getContentResolver().getType(u);
         try { Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null); if (c != null) { if (c.moveToFirst()) n = c.getString(0); c.close(); } } catch (Exception e) { }
@@ -204,7 +212,7 @@ public class MainActivity extends Activity {
         }
         if (rq == OPEN && picking != null) {
             final String id = picking; picking = null; final List<Uri> l = new ArrayList<Uri>(); if (rs == RESULT_OK && d != null) { if (d.getClipData() != null) for (int i = 0; i < d.getClipData().getItemCount(); i++) l.add(d.getClipData().getItemAt(i).getUri()); else if (d.getData() != null) l.add(d.getData()); }
-            new Thread() { @Override public void run() { org.json.JSONArray a = new org.json.JSONArray(); for (Uri u : l) try { a.put(new JSONObject().put("name", name(u)).put("url", hand(u)).put("path", keep(u))); } catch (org.json.JSONException e) { } reply(id, a.toString()); } }.start();
+            new Thread() { @Override public void run() { JSONArray a = new JSONArray(); for (Uri u : l) try { a.put(new JSONObject().put("name", name(u)).put("url", hand(u)).put("path", keep(u))); } catch (org.json.JSONException e) { } reply(id, a.toString()); } }.start();
         }
         if (rq == SAVE && saving != null) {
             final String id = saving; saving = null; final File f = parts.remove(id); final Uri u = rs == RESULT_OK && d != null ? d.getData() : null;
@@ -235,18 +243,18 @@ public class MainActivity extends Activity {
 
     /** What the shared app may ask of the phone. */
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; keys(); flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); if (getIntent().getBooleanExtra("sheet", false)) js("insulaSheetTest()"); if (getIntent().getBooleanExtra("print", false)) js("insulaPrintTest()"); if (getIntent().getBooleanExtra("smooth", false)) js("insulaSmoothTest()"); } }); }
+        @JavascriptInterface public void ready() { runOnUiThread(new Runnable() { @Override public void run() { ready = true; keys(); flush(); if (!why.isEmpty()) return; if (getIntent().getBooleanExtra("crash", false) && !tested) { tested = true; root.postDelayed(new Runnable() { @Override public void run() { web.loadUrl("chrome://crash"); } }, 16000); } if (getIntent().getBooleanExtra("guide", false)) js("insulaMenu('guide')"); final int sp = getIntent().getIntExtra("spoil", 0); if (sp > 0) root.postDelayed(new Runnable() { @Override public void run() { spoil(sp > 1); } }, 12000); if (getIntent().getBooleanExtra("many", false)) many(); if (getIntent().getBooleanExtra("scan", false)) js("insulaMenu('scan')"); if (getIntent().getBooleanExtra("selftest", false)) js("insulaSelfTest()"); if (getIntent().getBooleanExtra("sheet", false)) js("insulaSheetTest()"); if (getIntent().getBooleanExtra("print", false)) js("insulaPrintTest()"); if (getIntent().getBooleanExtra("smooth", false)) js("insulaSmoothTest()"); } }); }
         @JavascriptInterface public void begin(String id, String name) throws IOException { File f = new File(getCacheDir(), "part" + System.nanoTime()); new FileOutputStream(f).close(); parts.put(id, f); names.put(id, safe(name)); }
         @JavascriptInterface public void chunk(String id, String b64) throws IOException { FileOutputStream o = new FileOutputStream(parts.get(id), true); o.write(Base64.decode(b64, Base64.NO_WRAP)); o.close(); }
         @JavascriptInterface public void finish(final String id, String path) { runOnUiThread(new Runnable() { @Override public void run() {
-            String n = names.remove(id), x = n.substring(n.lastIndexOf('.') + 1).toLowerCase(), t = x.equals("pdf") ? "application/pdf" : MimeTypeMap.getSingleton().getMimeTypeFromExtension(x); saving = id;
-            try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(t == null ? "application/octet-stream" : t).putExtra(Intent.EXTRA_TITLE, n), SAVE); } catch (ActivityNotFoundException e) { saving = null; reply(id, null); }
+            String n = names.remove(id); saving = id;
+            try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(Files.kind(n)).putExtra(Intent.EXTRA_TITLE, n), SAVE); } catch (ActivityNotFoundException e) { saving = null; reply(id, null); }
         } }); }
         /** Opens the phone's file list. Replies with [{name, url, path}]. */
         @JavascriptInterface public void pick(final String id, final String accept, final boolean many) { runOnUiThread(new Runnable() { @Override public void run() { if (picking != null) reply(picking, "[]"); picking = id; try { startActivityForResult(open(accept, many).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), OPEN); } catch (ActivityNotFoundException e) { picking = null; reply(id, "[]"); none(); } } }); }
         /** Autosave: writes to a file that was opened here. Refuses when the file is no longer the size Insula last read or wrote. */
         @JavascriptInterface public void write(final String id, final String to, final double size) { names.remove(id); final File f = parts.remove(id); new Thread() { @Override public void run() { Object r = false; try { Uri u = Uri.parse(to); if (size >= 0 && length(u) != (long) size) r = "changed"; else { put(f, u); r = true; } } catch (Exception e) { } f.delete(); reply(id, r); } }.start(); }
-        @JavascriptInterface public void share(final String id) { File f = new File(Files.dir(MainActivity.this), names.remove(id)); f.delete(); parts.remove(id).renameTo(f); Uri u = Files.uri(f); Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); startActivity(Intent.createChooser(i, "Share PDF")); }
+        @JavascriptInterface public void share(final String id) { File f = new File(Files.dir(MainActivity.this), names.remove(id)); f.delete(); parts.remove(id).renameTo(f); Uri u = Files.uri(f); android.util.Log.i("insula", "SHARED " + Files.kind(f.getName())); Intent i = new Intent(Intent.ACTION_SEND).setType(Files.kind(f.getName())).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); startActivity(Intent.createChooser(i, "Share")); }
         /** Hands a finished PDF to the phone's own print screen. Replies "ok" once that screen is asked for, "none" without a print service and "bad" for a file it cannot print. */
         @JavascriptInterface public void print(String id) { hardcopy(id, null); }
         /** With the paper that was chosen in the app: a known name or "", and whether the sheets lie on their side. */
