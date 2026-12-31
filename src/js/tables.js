@@ -24,7 +24,7 @@ export async function marks(pg) { // straight lines and pictures of a page: { l:
       }
     }
   }
-  return { l, pics };
+  return { l: l.length < 8000 ? l : [], pics }; // a page with more lines than that is a drawing
 }
 function level(lines, mk, pg) { // a turned page is read as it is seen: every place is given again with the text running to the right
   const n = {}; for (const l of lines) { const k = l.u.map(v => Math.round(v)).join(); n[k] = (n[k] || 0) + l.str.length; } const [u, v] = (Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '1,0').split(',').map(Number), T = (x, y) => [x * u + y * v, -x * v + y * u];
@@ -33,7 +33,7 @@ function level(lines, mk, pg) { // a turned page is read as it is seen: every pl
 }
 const near = (list, tol) => { const o = []; for (const v of [...list].sort((a, b) => a - b)) { const g = o[o.length - 1]; g && v - g[g.length - 1] <= tol ? g.push(v) : o.push([v]); } return o.map(g => g.reduce((a, b) => a + b) / g.length); };
 function join(l, c) { // pieces of one line become one; c is the coordinate that stays the same
-  const s = 1 - c, o = []; for (const q of l.map(q => [q[c], q[s], q[s + 2]]).sort((a, b) => Math.abs(a[0] - b[0]) > 1.2 ? a[0] - b[0] : a[1] - b[1])) { const p = o.findLast?.(p => Math.abs(p[0] - q[0]) <= 1.2 && q[1] <= p[2] + 2.5 && q[2] >= p[1] - 2.5) ?? o.filter(p => Math.abs(p[0] - q[0]) <= 1.2 && q[1] <= p[2] + 2.5 && q[2] >= p[1] - 2.5).pop(); if (p) { p[1] = Math.min(p[1], q[1]); p[2] = Math.max(p[2], q[2]); } else o.push(q); } return o;
+  const s = 1 - c, o = []; for (const q of l.map(q => [q[c], q[s], q[s + 2]]).sort((a, b) => Math.abs(a[0] - b[0]) > 1.2 ? a[0] - b[0] : a[1] - b[1])) { let p = null; for (let i = o.length - 1; i >= 0 && q[0] - o[i][0] <= 2.4; i--) if (Math.abs(o[i][0] - q[0]) <= 1.2 && q[1] <= o[i][2] + 2.5 && q[2] >= o[i][1] - 2.5) { p = o[i]; break; } if (p) { p[1] = Math.min(p[1], q[1]); p[2] = Math.max(p[2], q[2]); } else o.push(q); } return o;
 }
 const split = (l, xs) => { // one line of text that runs over the ruled sides of cells is cut there
   const cut = []; for (const x of xs) { const d = x - l.o[0]; if (d <= 1 || d >= l.w - 1) continue; const i = l.xs.findIndex((a, i) => (a + l.xe[i]) / 2 > d); if (i > 0 && (l.str[i - 1] === ' ' || l.str[i] === ' ' || l.xs[i] - l.xe[i - 1] > .5)) cut.push(i); } if (!cut.length) return [l];
