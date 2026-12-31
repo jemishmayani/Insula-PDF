@@ -1,0 +1,9 @@
+smooth: SMOOTH seen {'frames':322,'blank':0,'shine':0,'low':293,'high':309,'narrow':1,'lifts':4,'counts':['1 of 2','2 of 2'],'steps':6}
+SMOOTH tools print=848,602", source: https://insula.app/js/app.js (453)
+SMOOTH open choose=909,1309 high=818", source: https://insula.app/js/app.js (454)
+SMOOTH keys lift=295px next=612,331", source: https://insula.app/js/app.js (454)
+SMOOTH typed 1 of 2", source: https://insula.app/js/app.js (455)
+SMOOTH next 2 of 2 lift=0px go=869,2064", source: https://insula.app/js/app.js (455)
+SMOOTH handed back focus=true ", source: https://insula.app/js/app.js (455)
+SMOOTH keyboard steps 6: 0 245 287 295 295 0", source: https://insula.app/js/app.js (455)
+SMOOTH seen {'frames':322,'blank':0,'shine':0,'low':293,'high':309,'narrow':1,'lifts':4,'counts':['1 of 2','2 of 2'],'steps':6}", source: https://insula.app/js/app.js (455)

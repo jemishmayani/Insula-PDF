@@ -1,0 +1,93 @@
+PASS opens a file given on the command line 
+PASS opens for reading, without tools or a Save button 
+PASS a new mark waits, with two ends to pull 
+PASS highlights text 
+PASS saves by itself 
+PASS offers a copy with or without the marks 
+PASS shows the pages before printing 
+PASS a page without its tick is not printed 
+PASS two pages go on one sheet 
+PASS all pages can be ticked at a glance 
+PASS with no page left there is nothing to print 
+PASS ticked again, the page is back 
+PASS makes a booklet 
+PASS sets paper, orientation and margins 
+PASS the file is what the preview shows 
+PASS Reset brings the plain pages back 
+PASS makes copies with, without and with fixed marks 
+PASS PDF to text writes the words 
+PASS Tables to CSV writes a file 
+PASS PDF to Word writes a file 
+PASS PDF to pictures writes a file 
+PASS Print saves a PDF 
+PASS replaces text for real 
+PASS saves over the original file 
+PASS keeps form answers 
+PASS writes a standard highlight 
+PASS redacts what it finds 
+PASS leaves no trace of redacted text 
+PASS deletes a page 
+PASS undo brings it back 
+PASS locks with a password 
+PASS recognises text in a scan 
+PASS signs with a certificate and notices changes 
+PASS lists certificates from Windows 
+PASS signs with a Windows certificate 
+PASS turns docx into a PDF 
+PASS turns xlsx into a PDF 
+PASS turns pptx into a PDF 
+PASS opens the screen for many files 
+PASS writes a table of contents 
+PASS keeps the font of a line that is changed 
+PASS stores fonts, single-word styles and line thickness 
+PASS the canvas that measures letters takes no room 
+PASS keeps fonts and colours of protected files 
+PASS draws a book without losing words 
+PASS prepares large files beside the app 
+PASS finds a page in a photo and straightens it 
+PASS refuses what is not a PDF 
+PASS opens an EPUB 
+PASS keeps arrows, shapes and tables editable after saving 
+PASS copies a selected area 
+PASS deletes a selected area, words included, and undo restores it 
+PASS looks for scanners 
+PASS lists the open files 
+PASS the bar is the title bar, and the window buttons cover nothing 
+PASS can ask GitHub for the latest version 
+PASS blocks every internet request 
+PASS no errors on the way 
+PASS a long sheet fits the phone, and only its list scrolls 
+PASS a short pull lets the sheet spring back 
+PASS pulling a scrolled list scrolls it and leaves the sheet alone 
+PASS pulling the handle closes the sheet and leaves Settings open 
+PASS a tap beside the sheet closes it 
+PASS messages show above Settings 
+PASS the home screen is not drawn again when nothing changed 
+PASS the buttons of a single photo stay on its card 
+PASS the tools panel is closed under the print screen 
+PASS the lower part rides on the keyboard 
+PASS an arrow works at the first tap while the keyboard goes 
+PASS the preview never goes blank, small or narrow, and nothing shines through 
+PASS half a page range is not counted 
+PASS the document is back after the print screen 
+PASS every sheet fits the phone 
+PASS no errors on the phone screen 
+PASS in a heavy file the page in view does not wait for its neighbours 
+PASS a heavy page is not white for long 
+PASS a page taken out of a file with contents leaves the others behind 
+PASS Gujarati text comes out as real words 
+PASS a Gujarati table becomes rows and columns 
+PASS two tables on a page stay two tables 
+PASS two columns of text are not a table 
+PASS PDF to Word keeps tables and bold words 
+PASS numbers at the right stay under a heading at the left 
+PASS Compress makes a scan without JPEG smaller 
+PASS PDF to Word says when there is no text 
+PASS merging keeps contents and forms that can be filled in 
+PASS a Gujarati answer stays when a form is fixed in place 
+PASS Remove hidden data takes attachments out 
+PASS replaced words keep their bold font 
+PASS Split shows only the field it uses and says when it is empty 
+PASS a page range may run backwards 
+PASS comes back with the same file after a crash 
+PASS notes the crash for the problem report 

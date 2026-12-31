@@ -1,0 +1,19 @@
+KEYS new   Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137), Android 16
+KEYS new start ok Edit button ends at 95% 
+KEYS new enter ok Edit button ends at 95% mInputShown=true
+KEYS new back ok Edit button ends at 95% mInputShown=true
+KEYS new home SHORT Edit button ends at 0% mInputShown=true
+KEYS new sleep1 SHORT Edit button ends at 0% mInputShown=true
+KEYS new sleep2 SHORT Edit button ends at 65% mInputShown=true
+KEYS new sleep3 SHORT Edit button ends at 65% mInputShown=true
+KEYS new recents SHORT Edit button ends at 65% mInputShown=true
+KEYS new turned SHORT Edit button ends at 65% mInputShown=true
+KEYS new beside ok Edit button ends at 95% mInputShown=true
+KEYS new quick ok Edit button ends at 95% mInputShown=true
+KEYS new mended1 ok Edit button ends at 95% mInputShown=true
+KEYS new mended2 ok Edit button ends at 95% mInputShown=true
+FIT the bottom of the page is not drawn
+FIT the bottom of the page is not drawn
+FIT the bottom of the page is not drawn
+KEYS new crash ok page process stopped: 1, app running: 1, screen differs by 0
+KEYS new trimmed ok Edit button ends at 95% mInputShown=true

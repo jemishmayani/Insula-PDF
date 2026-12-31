@@ -1,0 +1,46 @@
+STEP raw=3 | pages=3 | size=596x842 | text=Test page 2 Foot 2 | at=72,27,30 | foot=76", source: https://insula.app/js/app.js (460)
+STEP helper=beside", source: https://insula.app/js/app.js (460)
+STEP book=24p | words=480/480 | edge=42 | heads=Chapter 1@1,Chapter 2@9,Chapter 3@17 | toc=Chapter 1@1,Chapter 2@9,Chapter 3@17", source: https://insula.app/js/app.js (460)
+STEP cam=true | edge=ok:made | grab=ok,notpdf,secure", source: https://insula.app/js/app.js (460)
+STEP inner=1212x744", source: https://insula.app/js/app.js (460)
+SELFTEST raw=3 | pages=3 | size=596x842 | text=Test page 2 Foot 2 | at=72,27,30 | foot=76 | helper=beside | book=24p | words=480/480 | edge=42 | heads=Chapter 1@1,Chapter 2@9,Chapter 3@17 | toc=Chapter 1@1,Chapter 2@9,Chapter 3@17 | cam=true | edge=ok:made | grab=ok,notpdf,secure | inner=1212x744", source: https://insula.app/js/app.js (460)
+12-31 05:51:37.060  8201  8201 I cr_CombinedPProvider: #onSettingsAvailable() 0
+12-31 05:51:37.060  8201  8201 I cr_CombinedPProvider: #flushPolicies()
+12-31 05:51:37.084  8201  8201 I com.insula.pdf: AssetManager2(0x7de9be4a4698) locale list changing from [] to [en-US]
+12-31 05:51:37.085   656   691 I ActivityManager: Start proc 8231:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i15 for  {com.insula.pdf/org.chromium.content.app.SandboxedProcessService0:0}
+12-31 05:51:37.086  8201  8201 I com.insula.pdf: AssetManager2(0x7de9be4aadb8) locale list changing from [] to [en-US]
+12-31 05:51:37.087  8201  8224 W chromium: [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-31 05:51:37.133  8231  8231 I cr_WebViewApkApp: version=133.0.6943.137 (694313738) minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-31 05:51:37.139  8231  8231 I cr_ChildProcessService: Creating new ChildProcessService pid=8231
+12-31 05:51:37.142  8201  8201 I com.insula.pdf: AssetManager2(0x7de9be4a68f8) locale list changing from [] to [en-US]
+12-31 05:51:37.166  8201  8240 W cr_media: BLUETOOTH_CONNECT permission is missing.
+12-31 05:51:37.166  8201  8240 W cr_media: getBluetoothAdapter() requires BLUETOOTH permission
+12-31 05:51:37.166  8201  8240 W cr_media: registerBluetoothIntentsIfNeeded: Requires BLUETOOTH permission
+12-31 05:51:37.171  8201  8201 I com.insula.pdf: AssetManager2(0x7de9be4a9af8) locale list changing from [] to [en-US]
+12-31 05:51:37.176  8231  8255 I cr_LibraryLoader: Successfully loaded native library
+12-31 05:51:37.177  8231  8255 I cr_CachingUmaRecorder: Flushed 2 samples from 2 histograms, 0 samples were dropped.
+12-31 05:51:37.247  8231  8255 W chromium: [WARNING:runtime_features.cc(560)] Fenced frames cannot be enabled in this configuration. Use --enable-features=FencedFrames instead.
+12-31 05:51:37.247  8231  8255 W chromium: [WARNING:runtime_features.cc(585)] Topics cannot be enabled in this configuration. Use --enable-features=BrowsingTopics in addition.
+12-31 05:51:37.247  8231  8255 W chromium: [WARNING:runtime_features.cc(606)] SharedStorage cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI in addition.
+12-31 05:51:37.269   656  1863 D CoreBackPreview: Window{ce03d9d u0 com.insula.pdf/com.insula.pdf.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4566ef8, mPriority=0, mIsAnimationCallback=false, mOverrideBehavior=0}
+12-31 05:51:37.278  8201  8257 W chromium: [WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+12-31 05:51:37.420   656   678 I ActivityTaskManager: Displayed com.insula.pdf/.MainActivity for user 0: +1s28ms
+12-31 05:51:37.443   656  1725 D CoreBackPreview: Window{8ac8c8c u0 Splash Screen com.insula.pdf EXITING}: Setting back callback null
+12-31 05:51:37.555   656   782 I ImeTracker: com.insula.pdf:7304741: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-31 05:51:37.566  1474  1474 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1293 onStartInput(EditorInfo{EditorInfo{packageName=com.insula.pdf, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-31 05:51:37.578   656  1866 W PackageConfigPersister: App-specific configuration not found for packageName: com.insula.pdf and userId: 0
+12-31 05:51:37.636  8201  8201 I ImeTracker: com.insula.pdf:7304741: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-31 05:51:42.517  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:42.522  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:42.835  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:42.915  8201  8201 I chromium: [INFO:CONSOLE(460)] "STEP raw=3 | pages=3 | size=596x842 | text=Test page 2 Foot 2 | at=72,27,30 | foot=76", source: https://insula.app/js/app.js (460)
+12-31 05:51:42.969  8201  8201 I chromium: [INFO:CONSOLE(460)] "STEP helper=beside", source: https://insula.app/js/app.js (460)
+12-31 05:51:44.288  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:44.289  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:44.301  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:44.301  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:44.641  8231  8279 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-31 05:51:44.885  8201  8201 I chromium: [INFO:CONSOLE(460)] "STEP book=24p | words=480/480 | edge=42 | heads=Chapter 1@1,Chapter 2@9,Chapter 3@17 | toc=Chapter 1@1,Chapter 2@9,Chapter 3@17", source: https://insula.app/js/app.js (460)
+12-31 05:51:46.495  8201  8201 I chromium: [INFO:CONSOLE(460)] "STEP cam=true | edge=ok:made | grab=ok,notpdf,secure", source: https://insula.app/js/app.js (460)
+12-31 05:51:46.495  8201  8201 I chromium: [INFO:CONSOLE(460)] "STEP inner=1212x744", source: https://insula.app/js/app.js (460)
+12-31 05:51:46.495  8201  8201 I chromium: [INFO:CONSOLE(460)] "SELFTEST raw=3 | pages=3 | size=596x842 | text=Test page 2 Foot 2 | at=72,27,30 | foot=76 | helper=beside | book=24p | words=480/480 | edge=42 | heads=Chapter 1@1,Chapter 2@9,Chapter 3@17 | toc=Chapter 1@1,Chapter 2@9,Chapter 3@17 | cam=true | edge=ok:made | grab=ok,notpdf,secure | inner=1212x744", source: https://insula.app/js/app.js (460)

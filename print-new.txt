@@ -1,0 +1,75 @@
+PRINT heavy {'size':7278,'white':3117,'frames':79,'first':2633,'jump':932,'turn':1,'all':'5 4 6 3'}
+PRINT preview=true 2 pages, A4
+PRINT setup 2 pages on 1 A4 sheet, 1 of 1, ticks=2
+PRINT handed=false 
+on top: com.android.printspooler/.ui.PrintActivity
+content-desc="Expand handle"
+text="Select a printer"
+content-desc="Summary, copies 1, paper size ISO A4"
+text="Copies:"
+text="1"
+text="Paper size:"
+text="ISO A4"
+content-desc="Page 1 of 1"
+text="1/1"
+12-31 05:43:55.902  1650  3608 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_388e51cb-97e7-4485-873c-9b691cb6001f.pdf by thread: Thread[AsyncTask #2,5,main]
+12-31 05:43:55.997  1650  3608 I MutexFileProvider: Released file: /data/user/0/com.android.printspooler/files/print_job_388e51cb-97e7-4485-873c-9b691cb6001f.pdf from thread: Thread[AsyncTask #2,5,main]
+12-31 05:43:55.997  1650  1650 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_388e51cb-97e7-4485-873c-9b691cb6001f.pdf by thread: Thread[main,5,main]
+12-31 05:43:55.997  1650  1650 I MutexFileProvider: Released file: /data/user/0/com.android.printspooler/files/print_job_388e51cb-97e7-4485-873c-9b691cb6001f.pdf from thread: Thread[main,5,main]
+12-31 05:43:55.997  1650  1650 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_388e51cb-97e7-4485-873c-9b691cb6001f.pdf by thread: Thread[main,5,main]
+12-31 05:43:56.183  3622  3622 D nativeloader: Configuring clns-shared-9 for other apk /system/priv-app/BuiltInPrintService/BuiltInPrintService.apk. target_sdk_version=36, uses_libraries=, library_path=/system/priv-app/BuiltInPrintService/lib/x86_64:/system/priv-app/BuiltInPrintService/BuiltInPrintS
+12-31 05:43:56.302   656   691 I ActivityManager: Start proc 3642:com.android.printspooler:renderer:com.android.printspooler.renderer.PdfManipulationService/u0i1 for service {com.android.printspooler/com.android.printspooler.renderer.PdfManipulationService}
+12-31 05:43:56.617  3642  3642 D nativeloader: Configuring clns-shared-9 for other apk /system/app/PrintSpooler/PrintSpooler.apk. target_sdk_version=36, uses_libraries=, library_path=/system/app/PrintSpooler/lib/x86_64:/system/app/PrintSpooler/PrintSpooler.apk!/lib/x86_64:/system/lib64:/system_ext/l
+12-31 05:43:56.687  3622  3622 D nativeloader: Load /system/priv-app/BuiltInPrintService/lib/x86_64/libwfds.so using class loader ns clns-shared-9 (caller=/system/priv-app/BuiltInPrintService/BuiltInPrintService.apk): ok
+12-31 05:43:57.022  3670  3670 D nativeloader: Configuring clns-shared-9 for other apk /system/priv-app/BuiltInPrintService/BuiltInPrintService.apk. target_sdk_version=36, uses_libraries=, library_path=/system/priv-app/BuiltInPrintService/lib/x86_64:/system/priv-app/BuiltInPrintService/BuiltInPrintS
+12-31 05:43:57.254  1650  3608 D nativeloader: Load /system/app/PrintSpooler/lib/x86_64/libprintspooler_jni.so using class loader ns clns-shared-9 (caller=/system/app/PrintSpooler/PrintSpooler.apk): ok
+12-31 05:43:57.509  3642  3671 D nativeloader: Load /system/app/PrintSpooler/lib/x86_64/libprintspooler_jni.so using class loader ns clns-shared-9 (caller=/system/app/PrintSpooler/PrintSpooler.apk): ok
+12-31 05:43:57.588   656   691 I ActivityManager: Start proc 3704:com.google.android.printservice.recommendation/u0a127 for service {com.google.android.printservice.recommendation/com.android.printservice.recommendation.RecommendationServiceImpl}
+12-31 05:43:57.697  3704  3704 D nativeloader: Configuring clns-shared-9 for other apk /system/app/GooglePrintRecommendationService/GooglePrintRecommendationService.apk. target_sdk_version=36, uses_libraries=, library_path=/system/app/GooglePrintRecommendationService/lib/x86_64:/system/lib64:/system
+12-31 05:43:57.741  3704  3704 V GraphicsEnvironment: com.google.android.printservice.recommendation is not listed in per-application setting
+12-31 05:43:57.741  3704  3704 V GraphicsEnvironment: com.google.android.printservice.recommendation is not listed in ANGLE allowlist or settings, returning default
+12-31 05:43:57.847   656  1352 I WifiService: acquireMulticastLock uid=10127 tag=PrintServiceRecService
+12-31 05:43:58.257  1678  3750 I ModuleSetMgr: Download of container feature antifingerprinting is disabled.
+12-31 05:43:58.765  1678  2593 I ModuleSetMgr: Download of container feature antifingerprinting is disabled.
+12-31 05:43:59.125  1678  2593 I ModuleSetMgr: Download of container feature antifingerprinting is disabled.
+12-31 05:44:00.919  1254  3836 D FingerprintSettings: FingerprintManager is not null. Hardware detected: true
+12-31 05:44:00.938  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsKeyguardUnlockPreferenceController
+12-31 05:44:00.938  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsAppsPreferenceController
+12-31 05:44:00.938  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintsEnrolledCategoryPreferenceController
+12-31 05:44:00.938  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintUnlockCategoryController
+12-31 05:44:00.938  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsRequireScreenOnToAuthPreferenceController
+12-31 05:44:00.938  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsScreenOffUnlockUdfpsPreferenceController
+12-31 05:44:00.938  1254  1277 W PrefCtrlListHelper: security_settings_fingerprints_enrolled already has a controller
+12-31 05:44:00.938  1254  1277 W PrefCtrlListHelper: security_settings_fingerprint_unlock_category already has a controller
+12-31 05:44:01.056  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFingerprintStatusPreferenceController
+12-31 05:44:01.067  1254  1277 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.google.android.settings.security.FingerprintStatusGooglePreferenceController
+12-31 05:44:01.220  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsKeyguardUnlockPreferenceController
+12-31 05:44:01.220  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsAppsPreferenceController
+12-31 05:44:01.220  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintsEnrolledCategoryPreferenceController
+12-31 05:44:01.220  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintUnlockCategoryController
+12-31 05:44:01.220  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsRequireScreenOnToAuthPreferenceController
+12-31 05:44:01.220  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.fingerprint.FingerprintSettingsScreenOffUnlockUdfpsPreferenceController
+12-31 05:44:01.220  1254  3836 W PrefCtrlListHelper: security_settings_fingerprints_enrolled already has a controller
+12-31 05:44:01.220  1254  3836 W PrefCtrlListHelper: security_settings_fingerprint_unlock_category already has a controller
+12-31 05:44:01.220  1254  3836 V SettingsSearchProvider: com.android.settings.biometrics.fingerprint.FingerprintSettings$FingerprintSettingsFragment$1@89f7845 tried to add an empty non-indexable key
+12-31 05:44:01.550  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFingerprintStatusPreferenceController
+12-31 05:44:01.556  1254  3836 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.google.android.settings.security.FingerprintStatusGooglePreferenceController
+12-31 05:44:03.505  2143  2143 I chromium: [INFO:CONSOLE(446)] "PRINT handed=false ", source: https://insula.app/js/app.js (446)
+12-31 05:44:05.236  3792  3823 W IndexDataConverter: Skipping index for null-key item IndexData.Builder {title: Printing,package: com.android.settings}
+12-31 05:44:05.719  3792  3823 W IndexDataConverter: Skipping index for null-key item IndexData.Builder {title: Pixel Imprint,package: com.android.settings}
+12-31 05:44:05.779  3792  3823 W IndexDataConverter: Skipping index for null-key item IndexData.Builder {title: Face & Fingerprint Unlock,package: com.android.settings}
+12-31 05:44:06.695  1678  3546 I NearbyFastPair: FastPairInitIntentOperation: check the Footprints sync tasks. [CONTEXT service_id=265 ]
+12-31 05:44:06.700  1678  3546 I NearbyFastPair: TaskSchedulerUtils cancelTask TAG_FOOTPRINTS_PERIODIC_SCHEDULE success. [CONTEXT service_id=265 ]
+12-31 05:44:07.536  1563  2519 I AiAiEcho: Settings changed for uri: content://settings/secure/print_service_search_uri
+12-31 05:44:08.351  1678  2889 I ModuleSetMgr: Download of container feature antifingerprinting is disabled.
+12-31 05:44:08.719  1678  2925 I ModuleSetMgr: Download of container feature antifingerprinting is disabled.
+12-31 05:44:12.317  1678  3546 I NearbyFastPair: FastPairInitIntentOperation: check the Footprints sync tasks. [CONTEXT service_id=265 ]
+12-31 05:44:12.318  1678  3546 I NearbyFastPair: TaskSchedulerUtils cancelTask TAG_FOOTPRINTS_PERIODIC_SCHEDULE success. [CONTEXT service_id=265 ]
+12-31 05:44:12.319  1678  3546 I NearbyFastPair: TSS scheduleFootprintsOneOffSync: not enable [CONTEXT service_id=265 ]
+12-31 05:44:16.843  1748  2040 I A       : (REDACTED) # of Server TI-SID voiceprints received: %s
+12-31 05:44:16.875  1748  2040 I A       : (REDACTED) # of Server TI-SID voiceprints received: %s
+12-31 05:44:20.746  4468  4468 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libme
+12-31 05:44:20.974  4468  4468 I AconfigPackage: com.android.printspooler.flags is mapped to system
+12-31 05:44:22.106  3880  4531 I cn_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@f399c98
+12-31 05:44:22.456  4468  4468 D AndroidRuntime: Shutting down VM
+red points from the marks: 141

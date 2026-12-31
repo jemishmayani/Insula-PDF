@@ -1,0 +1,54 @@
+PRINT heavy {'size':7308,'white':317,'frames':78,'first':1340,'jump':465,'turn':1,'all':'5 4 6 3'}
+PRINT preview=true 2 pages, A4
+PRINT setup 2 pages on 1 A4 sheet, 1 of 1, ticks=2
+PRINT handed=false 
+on top: com.android.printspooler/.ui.PrintActivity
+content-desc="Expand handle"
+text="Select a printer"
+content-desc="Summary, copies 1, paper size ISO A4"
+text="Copies:"
+text="1"
+text="Paper size:"
+text="ISO A4"
+content-desc="Page 1 of 1"
+text="1/1"
+12-31 05:35:18.693   504  2011 I ActivityManager: Killing 3264:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a141i5 (adj 0): isolated not needed
+12-31 05:35:19.331  3380  3411 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-31 05:35:19.363   504   534 I ActivityManager: Start proc 3425:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i6 for  {com.insula.pdf/org.chromium.content.app.SandboxedProcessService0:0}
+12-31 05:35:19.374  3425  3425 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=1 isBundle=false processName=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-31 05:35:19.515  3380  3430 W chromium: [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+12-31 05:35:32.215  3380  3380 I chromium: [INFO:CONSOLE(446)] "PRINT heavy {'size':7308,'white':317,'frames':78,'first':1340,'jump':465,'turn':1,'all':'5 4 6 3'}", source: https://insula.app/js/app.js (446)
+12-31 05:35:35.785  3380  3380 I chromium: [INFO:CONSOLE(446)] "PRINT preview=true 2 pages, A4", source: https://insula.app/js/app.js (446)
+12-31 05:35:40.720  3380  3380 I chromium: [INFO:CONSOLE(446)] "PRINT setup 2 pages on 1 A4 sheet, 1 of 1, ticks=2", source: https://insula.app/js/app.js (446)
+12-31 05:35:41.021   504  2567 I ActivityTaskManager: START u0 {act=android.print.PRINT_DIALOG dat=printjob: cmp=com.android.printspooler/.ui.PrintActivity (has extras)} with LAUNCH_MULTIPLE from uid 1000 (realCallingUid=10141) (BAL_ALLOW_PENDING_INTENT) result code=0
+12-31 05:35:41.026   794   828 V WindowManagerShell: Transition requested: android.os.BinderProxy@5fe09fb TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=14 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.insula.pdf/.MainActivity } baseActivity=Compo
+12-31 05:35:41.094   504   526 D ActivityManager: sync unfroze 1583 com.android.printspooler for 1
+12-31 05:35:41.140   504  2567 D CoreBackPreview: Window{b0ff027 u0 com.android.printspooler/com.android.printspooler.ui.PrintActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@a8b0c7d, mPriority=0, mIsAnimationCallback=false}
+12-31 05:35:41.299   794   828 V WindowManagerShell: onTransitionReady android.os.BinderProxy@5fe09fb: {id=22 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{78bddd1 u0 com.android.printspooler/.ui.PrintActivity)/@0x2848a56 sb=Rect(0, 0
+12-31 05:35:41.300   794   828 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=22 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{78bddd1 u0 com.android.printspooler/.ui.PrintActivity)/@0x
+12-31 05:35:41.300   794   828 V WindowManagerShell: start default transition animation, info = {id=22 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{78bddd1 u0 com.android.printspooler/.ui.PrintActivity)/@0x2848a56 sb=Rect(0, 0 - 0, 0
+12-31 05:35:41.311   504   523 I ActivityTaskManager: Displayed com.android.printspooler/.ui.PrintActivity for user 0: +280ms
+12-31 05:35:41.311   504   523 V WindowManager: Sent Transition #22 createdAt=12-31 05:35:41.017 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=14 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.insula.pdf/.MainActivity } baseActivity=Co
+12-31 05:35:41.311   504   523 V WindowManager:     info={id=22 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{78bddd1 u0 com.android.printspooler/.ui.PrintActivity)/@0x708bd1f sb=Rect(0, 0 - 0, 0) eb=Rect(0, 0 - 1080, 2400) d=-1->0 r=
+12-31 05:35:41.352   504  2310 I ImeTracker: com.android.printspooler:d45f8cfe: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 05:35:41.352   504  2310 I ImeTracker: com.android.printspooler:d45f8cfe: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 05:35:41.356   504   534 I ActivityManager: Start proc 3552:com.android.bips/u0a67 for service {com.android.bips/com.android.bips.BuiltInPrintService}
+12-31 05:35:41.419  3552  3552 D nativeloader: Configuring clns-shared-6 for other apk /system/priv-app/BuiltInPrintService/BuiltInPrintService.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/BuiltInPrintService/lib/x86_64:/system/priv-app/BuiltInPrintService/BuiltInPrintS
+12-31 05:35:41.429  1583  1583 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf by thread: Thread[main,5,main]
+12-31 05:35:41.429  1583  1583 I MutexFileProvider: Released file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf from thread: Thread[main,5,main]
+12-31 05:35:41.585  3569  3569 D nativeloader: Configuring clns-shared-6 for other apk /system/priv-app/BuiltInPrintService/BuiltInPrintService.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/BuiltInPrintService/lib/x86_64:/system/priv-app/BuiltInPrintService/BuiltInPrintS
+12-31 05:35:41.602   504   534 I ActivityManager: Start proc 3592:com.android.printservice.recommendation/u0a81 for service {com.android.printservice.recommendation/com.android.printservice.recommendation.RecommendationServiceImpl}
+12-31 05:35:41.724  3592  3592 D nativeloader: Configuring clns-shared-6 for other apk /system/app/PrintRecommendationService/PrintRecommendationService.apk. target_sdk_version=34, uses_libraries=, library_path=/system/app/PrintRecommendationService/lib/x86_64:/system/lib64:/system_ext/lib64, permit
+12-31 05:35:41.750  1583  3553 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf by thread: Thread[AsyncTask #2,5,main]
+12-31 05:35:41.784  3592  3592 V GraphicsEnvironment: ANGLE GameManagerService for com.android.printservice.recommendation: false
+12-31 05:35:41.784  3592  3592 V GraphicsEnvironment: com.android.printservice.recommendation is not listed in per-application setting
+12-31 05:35:41.786  1583  3553 I MutexFileProvider: Released file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf from thread: Thread[AsyncTask #2,5,main]
+12-31 05:35:41.836  1583  1583 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf by thread: Thread[main,5,main]
+12-31 05:35:41.836  1583  1583 I MutexFileProvider: Released file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf from thread: Thread[main,5,main]
+12-31 05:35:41.836  1583  1583 I MutexFileProvider: Acquired file: /data/user/0/com.android.printspooler/files/print_job_4ced7af7-0ae5-47c8-b716-31394bf0fdde.pdf by thread: Thread[main,5,main]
+12-31 05:35:41.938   504   534 I ActivityManager: Start proc 3618:com.android.printspooler:renderer:com.android.printspooler.renderer.PdfManipulationService/u0i8 for service {com.android.printspooler/com.android.printspooler.renderer.PdfManipulationService}
+12-31 05:35:42.011  3618  3618 D nativeloader: Configuring clns-shared-6 for other apk /system/app/PrintSpooler/PrintSpooler.apk. target_sdk_version=34, uses_libraries=, library_path=/system/app/PrintSpooler/lib/x86_64:/system/app/PrintSpooler/PrintSpooler.apk!/lib/x86_64:/system/lib64:/system_ext/l
+12-31 05:35:50.797  3380  3380 I chromium: [INFO:CONSOLE(446)] "PRINT handed=false ", source: https://insula.app/js/app.js (446)
+12-31 05:36:05.605  3669  3669 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libme
+12-31 05:36:06.657  3669  3669 D AndroidRuntime: Shutting down VM
+red points from the marks: 140

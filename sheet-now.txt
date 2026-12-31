@@ -1,0 +1,5 @@
+SHEET now opened, sprang back, pulled down, Settings still open
+SHEET open count=2 handle=287 fits=true engine=113", source: https://insula.app/js/app.js (459)
+SHEET touches 6: s109 m118 m118 m119 m120 e137 .. m119 m120 e137 on H2", source: https://insula.app/js/app.js (458)
+SHEET touches 8: s109 m131 m137 m144 m152 m157 .. m157 m309 e475 on H2", source: https://insula.app/js/app.js (458)
+SHEET pulled settings=true", source: https://insula.app/js/app.js (459)
